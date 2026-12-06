@@ -2,7 +2,7 @@ import { initializeApp } from "firebase/app";
 import { initializeAuth, indexedDBLocalPersistence, browserLocalPersistence, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, sendPasswordResetEmail, signOut } from "firebase/auth";
 import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, doc, onSnapshot, setDoc, deleteDoc, writeBatch } from "firebase/firestore";
 
-const APP_VERSION = "1.3.0";
+const APP_VERSION = "1.3.1";
 (function(){
 "use strict";
 const $ = (s, r=document) => r.querySelector(s);
