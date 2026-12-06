@@ -2,7 +2,7 @@ import { initializeApp } from "firebase/app";
 import { initializeAuth, indexedDBLocalPersistence, browserLocalPersistence, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, sendPasswordResetEmail, signOut } from "firebase/auth";
 import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, doc, onSnapshot, setDoc, deleteDoc, writeBatch } from "firebase/firestore";
 
-const APP_VERSION = "1.3.1";
+const APP_VERSION = "1.3.3";
 (function(){
 "use strict";
 const $ = (s, r=document) => r.querySelector(s);
@@ -423,13 +423,11 @@ function renderReflect(){
   $("#r-loading").hidden = state.ready;
   const n = state.ready ? currentPick() : null;
   $("#r-empty").hidden = !state.ready || !!n;
-  if(!n) $("#r-drawer").hidden = true;
   $("#r-main").hidden = !n;
   const s = streak(), total = state.meta.reflectedDates.length;
   $("#r-stats").innerHTML = state.ready && state.notes.size ? `<span><b>${s}</b> day streak</span><span><b>${total}</b> ${total===1?"day":"days"} reflected</span>` : "";
   if(!n) return;
   if(state.ai.qFor !== n.id){ state.ai.qFor = n.id; state.ai.questions = null; state.ai.err = ""; }
-  renderDrawer(n);
   $("#r-card").innerHTML = cardFace(n, {marg:true, folders:true});
   $("#r-card-wrap").className = "card reflect-card " + kcls(n) + (T.running? " timing":"") + (T.left<=0? " timeup":"");
   const doneToday = n.lastReflectedAt && dkey(n.lastReflectedAt) === todayKey();
@@ -449,38 +447,6 @@ function renderQuestions(){
   box.innerHTML = `<p class="label">Something to chew on · tap one to start writing from it</p>` + qs.map((q,i) => `<button type="button" class="q" data-q="${i}">${esc(q)}</button>`).join("");
 }
 
-/* drawer graphic */
-let drawerShown = null, dwTimers = [];
-function renderDrawer(n){
-  const wrap = $("#r-drawer");
-  const show = state.notes.size >= 3;
-  wrap.hidden = !show;
-  if(!show){ drawerShown = null; return; }
-  const all = [...state.notes.values()].sort((a,b) => a.num - b.num);
-  $("#dw-label").textContent = numStr(all[0]) + " – " + String(all[all.length-1].num).padStart(4,"0");
-  if(drawerShown === n.id) return;
-  drawerShown = n.id;
-  const count = Math.max(7, Math.min(14, all.length));
-  const pos = Math.max(0, all.findIndex(x => x.id === n.id));
-  let pickIdx = Math.round(pos / Math.max(1, all.length-1) * (count-1));
-  pickIdx = Math.min(pickIdx, count - 3);
-  const tabs = [6, 36, 66, 20, 52, 80, 30];
-  $("#dw-cards").innerHTML = Array.from({length:count}, (_, i) => {
-    const k = i === pickIdx ? n.kind : all[Math.floor(i / count * all.length)].kind;
-    return `<span class="dw-card d-${k}" style="top:${i*4}px;z-index:${i+1}"><span class="dw-tab" style="left:${tabs[i % tabs.length]}%"></span>${i === pickIdx ? `<span class="dw-num">${numStr(n)}</span>` : ""}</span>`;
-  }).join("");
-  animateDrawer(pickIdx, count);
-}
-function animateDrawer(pickIdx, count){
-  dwTimers.forEach(clearTimeout); dwTimers = [];
-  const els = $$("#dw-cards .dw-card");
-  if(!els[pickIdx]) return;
-  if(matchMedia("(prefers-reduced-motion: reduce)").matches){ els[pickIdx].classList.add("lift"); return; }
-  let t = 380;
-  for(let i = count-1; i > pickIdx; i--){ const e = els[i]; dwTimers.push(setTimeout(() => e.classList.add("flipped"), t)); t += 120; }
-  t += 160; dwTimers.push(setTimeout(() => els[pickIdx].classList.add("lift"), t));
-  t += 750; dwTimers.push(setTimeout(() => els.forEach((e,i) => { if(i !== pickIdx) e.classList.remove("flipped"); }), t));
-}
 
 /* timer */
 const T = state.timer;
@@ -887,7 +853,7 @@ let toastT = null;
 function toast(msg){ const t = $("#toast"); t.textContent = msg; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true; }, 3200); }
 
 /* ---------- textarea autosize ---------- */
-function autosize(ta){ if(!ta || ta.tagName !== "TEXTAREA") return; ta.style.height = "auto"; ta.style.height = Math.max(ta.scrollHeight, 32*5) + "px"; }
+function autosize(ta){ if(!ta || ta.tagName !== "TEXTAREA") return; ta.style.height = "auto"; ta.style.height = Math.max(ta.scrollHeight, 28*5) + "px"; }
 
 /* ---------- routing ---------- */
 function route(){
@@ -899,7 +865,6 @@ function route(){
   else if(["reflect","capture","library","folders","quick"].includes(h)) view = h;
   if(state.view === "capture" && view !== "capture" && state.editingId){ state.editingId = null; clearForm(false); }
   if(view !== "capture" && state.linkTo && state.view === "capture"){ state.linkTo = null; }
-  if(view === "reflect") drawerShown = null;
   state.view = view; state.noteId = noteId; state.folderId = folderId;
   document.body.classList.toggle("quick", view === "quick");
   if(view === "quick") setTimeout(() => { const q = $("#q-text"); if(q && $("#lock").hidden) q.focus(); }, 60);
@@ -949,7 +914,6 @@ $("#r-draw").addEventListener("click", drawAnother);
 $("#r-open").addEventListener("click", () => { const n = currentPick(); if(n) location.hash = "note-" + n.id; });
 $("#r-connect").addEventListener("click", () => { const n = currentPick(); if(n){ setPick(n.id); openPicker(n.id); } });
 $("#r-ask").addEventListener("click", askQuestions);
-$("#r-drawer").addEventListener("click", () => { drawerShown = null; renderReflect(); });
 let rDraftT = null;
 $("#r-text").addEventListener("input", e => { autosize(e.target); clearTimeout(rDraftT); rDraftT = setTimeout(() => lsSet("cp.draft.r", $("#r-text").html), 500); });
 
