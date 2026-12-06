@@ -2,7 +2,7 @@ import { initializeApp } from "firebase/app";
 import { initializeAuth, indexedDBLocalPersistence, browserLocalPersistence, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, sendPasswordResetEmail, signOut } from "firebase/auth";
 import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, doc, onSnapshot, setDoc, deleteDoc, writeBatch } from "firebase/firestore";
 
-const APP_VERSION = "1.2.0";
+const APP_VERSION = "1.3.0";
 (function(){
 "use strict";
 const $ = (s, r=document) => r.querySelector(s);
@@ -391,7 +391,7 @@ function cardFace(n, opts={}){
     </div>`;
 }
 function rowHtml(n, extra="", after=""){
-  return `<div class="link-row ${kcls(n)}"><div class="body" data-open="${esc(n.id)}" role="link" tabindex="0"><p class="mono"><span class="no">${numStr(n)}</span> · ${esc(KINDS[n.kind])}${srcKey(n)? " · "+esc(n.source.title):""}</p><p ${n.kind==="quote"?'style="font-style:italic"':""}>${esc(n.text)}</p>${extra}</div>${after}</div>`;
+  return `<div class="link-row ${kcls(n)}"><div class="body" data-open="${esc(n.id)}" role="link" tabindex="0"><p class="mono"><span class="no">${numStr(n)}</span> · ${esc(KINDS[n.kind])}${srcKey(n)? " · "+esc(n.source.title):""}</p><p>${esc(n.text)}</p>${extra}</div>${after}</div>`;
 }
 
 function render(){
@@ -827,7 +827,7 @@ function openPicker(fromId){
       const arr = [...state.notes.values()].filter(n => n.id !== fromId && !cur.links.includes(n.id))
         .filter(n => !q || [n.text, n.take, n.source.title, n.source.author, n.tags.join(" "), numStr(n)].join(" ").toLowerCase().includes(q))
         .sort((a,b) => b.createdAt - a.createdAt).slice(0,40);
-      $("#m-list").innerHTML = arr.length ? arr.map(n => `<button type="button" class="pick ${kcls(n)}" data-pick="${esc(n.id)}"><span class="mono"><span style="color:var(--red)">${numStr(n)}</span> · ${esc(KINDS[n.kind])}${srcKey(n)? " · "+esc(n.source.title):""}</span><p ${n.kind==="quote"?'style="font-style:italic"':""}>${esc(n.text)}</p></button>`).join("") : `<p class="hint">No other cards to connect${q? " match that search":""}.</p>`;
+      $("#m-list").innerHTML = arr.length ? arr.map(n => `<button type="button" class="pick ${kcls(n)}" data-pick="${esc(n.id)}"><span class="mono"><span style="color:var(--red)">${numStr(n)}</span> · ${esc(KINDS[n.kind])}${srcKey(n)? " · "+esc(n.source.title):""}</span><p>${esc(n.text)}</p></button>`).join("") : `<p class="hint">No other cards to connect${q? " match that search":""}.</p>`;
     };
     $("#m-q").addEventListener("input", draw);
     $("#m-list").addEventListener("click", async e => {
@@ -1048,7 +1048,7 @@ function openFolderPicker(nid){
     () => {
       const draw = () => {
         const arr = [...state.folders.values()].sort((a,b) => a.name.localeCompare(b.name));
-        $("#m-flist").innerHTML = arr.length ? arr.map(f => { const inF = f.noteIds.includes(nid); return `<button type="button" class="pick" data-togfolder="${esc(f.id)}" aria-pressed="${inF}" style="border-left:6px solid ${fcol(f)}"><span class="mono" style="${inF?"color:var(--ink)":""}">${inF ? "✓ In this folder" : "Add to this folder"}</span><p style="font-style:italic">${esc(f.name)}</p></button>`; }).join("") : `<p class="hint">No folders yet.</p>`;
+        $("#m-flist").innerHTML = arr.length ? arr.map(f => { const inF = f.noteIds.includes(nid); return `<button type="button" class="pick" data-togfolder="${esc(f.id)}" aria-pressed="${inF}" style="border-left:6px solid ${fcol(f)}"><span class="mono" style="${inF?"color:var(--ink)":""}">${inF ? "✓ In this folder" : "Add to this folder"}</span><p>${esc(f.name)}</p></button>`; }).join("") : `<p class="hint">No folders yet.</p>`;
       };
       $("#m-flist").addEventListener("click", async e => {
         const b = e.target.closest("[data-togfolder]"); if(!b) return;
@@ -1068,7 +1068,7 @@ function openFolderCardPicker(fid){
       const arr = [...state.notes.values()]
         .filter(n => !q || [n.text, n.take, n.source.title, n.source.author, n.tags.join(" "), numStr(n)].join(" ").toLowerCase().includes(q))
         .sort((a,b) => b.createdAt - a.createdAt).slice(0,60);
-      $("#m-list").innerHTML = arr.length ? arr.map(n => { const inF = f.noteIds.includes(n.id); return `<button type="button" class="pick ${kcls(n)}" data-fpick="${esc(n.id)}" aria-pressed="${inF}"><span class="mono">${inF ? "✓ In folder · " : ""}<span style="color:var(--k)">${numStr(n)}</span> · ${esc(KINDS[n.kind])}${srcKey(n) ? " · " + esc(n.source.title) : ""}</span><p ${n.kind==="quote"?'style="font-style:italic"':""}>${esc(n.text)}</p></button>`; }).join("") : `<p class="hint">No cards match.</p>`;
+      $("#m-list").innerHTML = arr.length ? arr.map(n => { const inF = f.noteIds.includes(n.id); return `<button type="button" class="pick ${kcls(n)}" data-fpick="${esc(n.id)}" aria-pressed="${inF}"><span class="mono">${inF ? "✓ In folder · " : ""}<span style="color:var(--k)">${numStr(n)}</span> · ${esc(KINDS[n.kind])}${srcKey(n) ? " · " + esc(n.source.title) : ""}</span><p>${esc(n.text)}</p></button>`; }).join("") : `<p class="hint">No cards match.</p>`;
     };
     $("#m-q").addEventListener("input", draw);
     $("#m-list").addEventListener("click", async e => {
@@ -1134,11 +1134,11 @@ async function buildFolderPdf(f){
   doc.setFillColor(fc[0], fc[1], fc[2]); doc.rect(0, 0, W, 16, "F");
   setF("courier", "normal", 9, MUTED); doc.text("COMMONPLACE  /  FOLDER", M, M + 24);
   y = M + 76;
-  para(f.name, "times", "bold", 30, INK, 36);
+  para(f.name, "helvetica", "bold", 30, INK, 36);
   y += 16;
   if(f.thesis){
     const y0 = y;
-    para(f.thesis, "times", "italic", 16, INK, 23, 18);
+    para(f.thesis, "helvetica", "normal", 15, INK, 23, 18);
     doc.setDrawColor(fc[0], fc[1], fc[2]); doc.setLineWidth(3.5); doc.line(M + 2, y0 + 2, M + 2, Math.max(y0 + 18, y - 5));
     y += 16;
   }
@@ -1152,7 +1152,7 @@ async function buildFolderPdf(f){
     ensure(18);
     const kc = KC[n.kind] || INK;
     setF("courier", "normal", 8.5, kc); doc.text(String(i+1) + ".  " + numStr(n).toUpperCase(), M, y + 8);
-    setF("times", "normal", 11, INK);
+    setF("helvetica", "normal", 11, INK);
     const flat = pdfClean(n.text.replace(/\s+/g, " "));
     const first = doc.splitTextToSize(flat, CW - 112)[0] || "";
     doc.text(first + (flat.length > first.length ? "..." : ""), M + 108, y + 8);
@@ -1167,15 +1167,15 @@ async function buildFolderPdf(f){
     setF("courier", "normal", 8.5, kc);
     doc.text((i+1) + "  /  " + numStr(n).toUpperCase() + "  /  " + KINDS[n.kind].toUpperCase(), M, y + 7);
     y += 14; doc.setDrawColor(kc[0], kc[1], kc[2]); doc.setLineWidth(1.2); doc.line(M, y, W - M, y); y += 14;
-    para(n.kind === "quote" ? "“" + n.text + "”" : n.text, "times", n.kind === "quote" ? "italic" : "normal", 13.5, INK, 20);
+    para(n.kind === "quote" ? "“" + n.text + "”" : n.text, "helvetica", "normal", 13, INK, 20);
     const src = srcLine(n);
     if(src){ y += 4; para(src, "courier", "normal", 8.5, MUTED, 12); }
-    if(n.take){ y += 10; label("MY TAKE"); para(n.take, "times", "normal", 11.5, INK, 16.5); }
+    if(n.take){ y += 10; label("MY TAKE"); para(n.take, "helvetica", "normal", 11.5, INK, 16.5); }
     if(n.expansions.length){
       y += 10; label("ADDED SINCE");
       n.expansions.forEach(e => {
         ensure(16); setF("courier", "normal", 8, kc); doc.text(pdfClean(fmtDate(e.at)).toUpperCase(), M, y + 8);
-        para(e.text, "times", "normal", 11, INK, 15.5, 92); y += 5;
+        para(e.text, "helvetica", "normal", 11, INK, 15.5, 92); y += 5;
       });
     }
     const linked = n.links.map(get).filter(Boolean);
