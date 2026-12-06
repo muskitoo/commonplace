@@ -2,7 +2,7 @@ import { initializeApp } from "firebase/app";
 import { initializeAuth, indexedDBLocalPersistence, browserLocalPersistence, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, sendPasswordResetEmail, signOut } from "firebase/auth";
 import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, doc, onSnapshot, setDoc, deleteDoc, writeBatch } from "firebase/firestore";
 
-const APP_VERSION = "1.0.0";
+const APP_VERSION = "1.2.0";
 (function(){
 "use strict";
 const $ = (s, r=document) => r.querySelector(s);
@@ -10,6 +10,152 @@ const $$ = (s, r=document) => [...r.querySelectorAll(s)];
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const clone = o => JSON.parse(JSON.stringify(o));
 const uniq = a => [...new Set(a)];
+
+/* ---------- rich text ----------
+   Editors are contenteditable boxes. While editing, the browser's own markup (<font>, styled spans) is shown
+   through CSS; on save it's cleaned into a small set of classes: b/i/u, f-* fonts, s-* sizes, c-* ink colours, hl. */
+const RT_FONT = {"cpf-serif":"f-serif", "cpf-sans":"f-sans", "cpf-mono":"f-mono", "cpf-hand":"f-hand"};
+const RT_SIZE = {"1":"s-sm", "2":"s-sm", "4":"s-lg", "5":"s-lg", "6":"s-xl", "7":"s-xl"};
+const RT_CSS_SIZE = {"x-small":"s-sm", "small":"s-sm", "large":"s-lg", "x-large":"s-lg", "xx-large":"s-xl", "xxx-large":"s-xl"};
+const RT_INK = {"1,1,1":"c-1", "2,2,2":"c-2", "3,3,3":"c-3", "4,4,4":"c-4"};
+const RT_HL = "10,11,12";
+const RT_OK = /^(f-(serif|sans|mono|hand)|s-(sm|lg|xl)|c-[1-4]|hl)$/;
+function rgbKey(v){
+  v = String(v || "").trim().toLowerCase();
+  let m = v.match(/^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/);
+  if(m) return [m[1], m[2], m[3]].map(x => parseInt(x, 16)).join(",");
+  m = v.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)/);
+  return m ? m.slice(1, 4).join(",") : "";
+}
+function rtClasses(el){
+  const out = [];
+  if(el.tagName === "FONT"){
+    const f = (el.getAttribute("face") || "").replace(/['"]/g, "").trim(); if(RT_FONT[f]) out.push(RT_FONT[f]);
+    const z = el.getAttribute("size"); if(RT_SIZE[z]) out.push(RT_SIZE[z]);
+    const c = RT_INK[rgbKey(el.getAttribute("color"))]; if(c) out.push(c);
+  }
+  const st = el.style;
+  if(st){
+    const ff = (st.fontFamily || "").replace(/['"]/g, "").trim(); if(RT_FONT[ff]) out.push(RT_FONT[ff]);
+    if(RT_CSS_SIZE[st.fontSize]) out.push(RT_CSS_SIZE[st.fontSize]);
+    const c = RT_INK[rgbKey(st.color)]; if(c) out.push(c);
+    if(rgbKey(st.backgroundColor) === RT_HL) out.push("hl");
+    if(st.fontWeight === "bold" || +st.fontWeight >= 600) out.push("_b");
+    if(st.fontStyle === "italic") out.push("_i");
+    if(String(st.textDecoration || st.textDecorationLine || "").includes("underline")) out.push("_u");
+  }
+  String(el.getAttribute("class") || "").split(/\s+/).forEach(c => { if(RT_OK.test(c)) out.push(c); });
+  return uniq(out);
+}
+const RT_BLOCK = /^(DIV|P|LI|BLOCKQUOTE|H[1-6]|UL|OL|SECTION|ARTICLE)$/;
+const RT_DROP = /^(SCRIPT|STYLE|IFRAME|OBJECT|EMBED|IMG|PICTURE|VIDEO|AUDIO|SVG|CANVAS|TEMPLATE|INPUT|BUTTON|SELECT|TEXTAREA|META|LINK)$/i;
+function rtSer(node){
+  let out = "";
+  const kids = [...node.childNodes];
+  kids.forEach((k, i) => {
+    if(k.nodeType === 3){ out += esc(k.nodeValue); return; }
+    if(k.nodeType !== 1) return;
+    const t = k.tagName.toUpperCase();
+    if(t === "BR"){ out += "<br>"; return; }
+    if(RT_DROP.test(t)) return;
+    let inner = rtSer(k);
+    if(RT_BLOCK.test(t)){
+      if(out && !/<br>$/.test(out)) out += "<br>";
+      out += inner;
+      if(i < kids.length - 1 && inner && !/<br>$/.test(inner)) out += "<br>";
+      return;
+    }
+    const cls = rtClasses(k);
+    if(t === "B" || t === "STRONG" || cls.includes("_b")) inner = "<b>" + inner + "</b>";
+    if(t === "I" || t === "EM" || cls.includes("_i")) inner = "<i>" + inner + "</i>";
+    if(t === "U" || cls.includes("_u")) inner = "<u>" + inner + "</u>";
+    const keep = cls.filter(c => c[0] !== "_");
+    if(keep.length && inner) inner = `<span class="${keep.join(" ")}">${inner}</span>`;
+    out += inner;
+  });
+  return out;
+}
+function sanitizeRich(html){
+  const tpl = document.createElement("template");
+  tpl.innerHTML = String(html || "");
+  return rtSer(tpl.content).replace(/(<br>)+$/, "").replace(/^(<br>)+/, "");
+}
+function richText(html){
+  const tpl = document.createElement("template");
+  tpl.innerHTML = sanitizeRich(html).replace(/<br>/g, "\n");
+  return tpl.content.textContent;
+}
+const hasFormatting = h => /<(b|i|u|span)\b/.test(h || "");
+const richOf = (text, html) => html ? sanitizeRich(html) : esc(text);
+
+const RT = {ranges:new Map()};
+document.addEventListener("selectionchange", () => {
+  const sel = getSelection(); if(!sel || !sel.rangeCount) return;
+  const r = sel.getRangeAt(0);
+  const c = r.commonAncestorContainer;
+  const ed = (c.nodeType === 1 ? c : c.parentElement);
+  const host = ed && ed.closest ? ed.closest(".rt-ed") : null;
+  if(host) RT.ranges.set(host.id, r.cloneRange());
+});
+function rtCmd(ed, cmd, val){
+  ed.focus();
+  const r = RT.ranges.get(ed.id);
+  if(r && ed.contains(r.commonAncestorContainer)){ const sel = getSelection(); sel.removeAllRanges(); sel.addRange(r); }
+  try{ document.execCommand("styleWithCSS", false, false); }catch(e){}
+  document.execCommand(cmd, false, val);
+  ed.dispatchEvent(new Event("input", {bubbles:true}));
+}
+function makeRich(id){
+  const old = document.getElementById(id); if(!old) return null;
+  const ed = document.createElement("div");
+  ed.id = id; ed.className = "rt-ed"; ed.contentEditable = "true";
+  ed.setAttribute("role", "textbox"); ed.setAttribute("aria-multiline", "true");
+  ed.dataset.ph = old.getAttribute("placeholder") || "";
+  const lab = document.querySelector(`label[for="${id}"]`);
+  if(lab){ lab.id = lab.id || id + "-lab"; ed.setAttribute("aria-labelledby", lab.id); lab.addEventListener("click", () => ed.focus()); }
+  else if(old.getAttribute("aria-label")) ed.setAttribute("aria-label", old.getAttribute("aria-label"));
+  const wrap = document.createElement("div"); wrap.className = "rt";
+  wrap.innerHTML = `<div class="rt-bar" role="toolbar" aria-label="Formatting">
+    <button type="button" data-cmd="bold" aria-label="Bold"><b>B</b></button>
+    <button type="button" data-cmd="italic" aria-label="Italic"><i>I</i></button>
+    <button type="button" data-cmd="underline" aria-label="Underline"><u>U</u></button>
+    <span class="rt-sep"></span>
+    <select data-font aria-label="Font"><option value="">Font</option><option value="cpf-serif">Serif</option><option value="cpf-sans">Sans</option><option value="cpf-mono">Mono</option><option value="cpf-hand">Handwritten</option></select>
+    <select data-size aria-label="Size"><option value="">Size</option><option value="2">Small</option><option value="3">Normal</option><option value="5">Large</option><option value="6">Huge</option></select>
+    <span class="rt-sep"></span>
+    <button type="button" class="ink" data-ink="#010101" style="--inkc:var(--red)" aria-label="Accent colour"></button>
+    <button type="button" class="ink" data-ink="#020202" style="--inkc:var(--quote)" aria-label="Quote colour"></button>
+    <button type="button" class="ink" data-ink="#030303" style="--inkc:var(--thought)" aria-label="Thought colour"></button>
+    <button type="button" class="ink" data-ink="#040404" style="--inkc:var(--takeaway)" aria-label="Takeaway colour"></button>
+    <button type="button" class="ink ink-hl" data-hl aria-label="Highlight">a</button>
+    <button type="button" data-cmd="removeFormat" aria-label="Clear formatting">✕</button>
+  </div>`;
+  old.replaceWith(wrap); wrap.appendChild(ed);
+  const bar = wrap.firstElementChild;
+  const keep = e => { if(e.target.closest("button")) e.preventDefault(); };
+  bar.addEventListener("mousedown", keep); bar.addEventListener("pointerdown", keep);
+  bar.addEventListener("click", e => {
+    const b = e.target.closest("button"); if(!b) return;
+    if(b.dataset.cmd) rtCmd(ed, b.dataset.cmd);
+    else if(b.dataset.ink) rtCmd(ed, "foreColor", b.dataset.ink);
+    else if("hl" in b.dataset) rtCmd(ed, "hiliteColor", "#0a0b0c");
+  });
+  bar.addEventListener("change", e => {
+    const sel = e.target; if(!sel.value) return;
+    rtCmd(ed, "font" in sel.dataset ? "fontName" : "fontSize", sel.value);
+    sel.value = "";
+  });
+  Object.defineProperty(ed, "value", {configurable:true, get(){ return richText(ed.innerHTML); }, set(v){ ed.innerHTML = esc(v || "").replace(/\n/g, "<br>"); }});
+  Object.defineProperty(ed, "html", {configurable:true, get(){ return sanitizeRich(ed.innerHTML); }, set(v){ ed.innerHTML = sanitizeRich(v || ""); }});
+  ed.addEventListener("input", () => { if(ed.textContent === "" && !/<br>.*<br>/.test(ed.innerHTML) && ed.innerHTML !== "") ed.innerHTML = ""; });
+  ed.addEventListener("paste", e => {
+    const t = (e.clipboardData || window.clipboardData) ? (e.clipboardData || window.clipboardData).getData("text/plain") : "";
+    e.preventDefault();
+    document.execCommand("insertText", false, t);
+  });
+  return ed;
+}
+["c-text", "c-take", "r-text", "n-expand", "q-text"].forEach(makeRich);
 
 const KINDS = {quote:"Quote", thought:"Thought", takeaway:"Takeaway"};
 const SRC = {book:"Book", podcast:"Podcast", article:"Article", video:"Video", conversation:"Conversation", mind:"My own head", other:"Other"};
@@ -49,15 +195,16 @@ const chains = {};
 function queue(key, fn){ const p = (chains[key] || Promise.resolve()).then(fn, fn); chains[key] = p.catch(()=>{}); return p; }
 function lsGet(k){ try{ return localStorage.getItem(k); }catch(e){ return null; } }
 function lsSet(k,v){ try{ localStorage.setItem(k,v); }catch(e){} }
-function normMeta(m){ return {reflectedDates: Array.isArray(m?.reflectedDates)? m.reflectedDates.filter(x=>typeof x==="string") : [], todayPick: m?.todayPick && typeof m.todayPick.id==="string" ? {date:String(m.todayPick.date), id:m.todayPick.id} : null}; }
+function normMeta(m){ return {reflectedDates: Array.isArray(m?.reflectedDates)? m.reflectedDates.filter(x=>typeof x==="string") : [], todayPick: m?.todayPick && typeof m.todayPick.id==="string" ? {date:String(m.todayPick.date), id:m.todayPick.id} : null, prefs: m?.prefs && typeof m.prefs === "object" ? {palette: ["classic","bloom","mono"].includes(m.prefs.palette) ? m.prefs.palette : "classic", texture: m.prefs.texture !== false} : null}; }
 function normNote(v, id){
   return {
     id, num: Number(v.num)||0, kind: KINDS[v.kind]? v.kind : "thought",
-    text: String(v.text||""), take: String(v.take||""),
+    text: String(v.text||""), take: String(v.take||""), html: String(v.html||""), takeHtml: String(v.takeHtml||""),
+    color: /^c[1-6]$/.test(v.color) ? v.color : "auto",
     source: {type: SRC[v.source?.type]? v.source.type : "other", title:String(v.source?.title||""), author:String(v.source?.author||""), loc:String(v.source?.loc||"")},
     tags: Array.isArray(v.tags)? v.tags.map(String) : [],
     links: Array.isArray(v.links)? v.links.map(String) : [],
-    expansions: Array.isArray(v.expansions)? v.expansions.filter(e=>e && e.text).map(e=>({at:Number(e.at)||0, text:String(e.text), via:String(e.via||"manual")})) : [],
+    expansions: Array.isArray(v.expansions)? v.expansions.filter(e=>e && e.text).map(e=>({at:Number(e.at)||0, text:String(e.text), html:String(e.html||""), via:String(e.via||"manual")})) : [],
     createdAt:Number(v.createdAt)||0, updatedAt:Number(v.updatedAt)||0,
     lastReflectedAt:Number(v.lastReflectedAt)||0, reflectCount:Number(v.reflectCount)||0,
     example: !!v.example, copyOf: Number(v.copyOf)||0
@@ -89,6 +236,7 @@ const Store = {
     this.uid = user.uid;
     state.user = {uid:user.uid, email:user.email || ""};
     state.mode = "db";
+    if(Lock.enabled()) Lock.lock();
     hideGate();
     const db = this.db, uid = user.uid;
     this.unsubs.push(onSnapshot(collection(db, "users", uid, "notes"), {includeMetadataChanges:true}, snap => {
@@ -159,8 +307,10 @@ function onWriteErr(e){
 
 /* ---------- helpers ---------- */
 const get = id => state.notes.get(id);
+const kcls = n => "k-" + n.kind + (n.color && n.color !== "auto" ? " nc-" + n.color : "");
 const foldersOf = nid => [...state.folders.values()].filter(f => f.noteIds.includes(nid)).sort((a,b) => a.name.localeCompare(b.name));
-const fcol = f => FOLDER_COLORS[f.color] || FOLDER_COLORS.tan;
+const fcol = f => "var(--fo-" + (FOLDER_COLORS[f.color] ? f.color : "tan") + ")";
+const fhex = f => (getComputedStyle(document.documentElement).getPropertyValue("--fo-" + (FOLDER_COLORS[f.color] ? f.color : "tan")).trim() || FOLDER_COLORS[f.color] || FOLDER_COLORS.tan);
 function folderChip(f, attrs){ return `<button type="button" class="chip" ${attrs} style="--fcx:${fcol(f)}"><span class="sw-dot"></span>${esc(f.name)}</button>`; }
 function folderLine(n){ const fs = foldersOf(n.id); if(!fs.length) return ""; return `<div class="row" style="gap:6px">${fs.map(f => folderChip(f, `data-gofolder="${esc(f.id)}"`)).join("")}</div>`; }
 async function addToFolder(fid, nid){ const f = state.folders.get(fid); if(!f || f.noteIds.includes(nid)) return; const c = clone(f); c.noteIds = [...c.noteIds, nid]; await Store.saveFolder(c); }
@@ -228,23 +378,25 @@ function cardFace(n, opts={}){
   const tags = (n.tags||[]).length ? `<div class="tags">${n.tags.map(t => `<button type="button" class="tag" data-tag="${esc(t)}">#${esc(t)}</button>`).join("")}</div>` : "";
   const src = srcLine(n, true);
   const exps = (n.expansions||[]);
-  const marg = opts.marg && exps.length ? `<div class="marg"><p class="label">Added since</p>${exps.map(e => `<div class="marg-item"><span class="when">${esc(fmtShort(e.at))}${e.via==="reflect"?" · reflect":""}</span><span class="what">${esc(e.text)}</span></div>`).join("")}</div>` : "";
+  const marg = opts.marg && exps.length ? `<div class="marg"><p class="label">Added since</p>${exps.map(e => `<div class="marg-item"><span class="when">${esc(fmtShort(e.at))}${e.via==="reflect"?" · reflect":""}</span><span class="what">${richOf(e.text, e.html)}</span></div>`).join("")}</div>` : "";
   return `<div class="card-head"><span class="mono"><span class="kdot"></span><span class="no">${numStr(n)}</span> · ${esc(KINDS[n.kind])}${n.example?" · example":""}${n.copyOf?" · copy of No. "+String(n.copyOf).padStart(4,"0"):""}</span><span class="mono">Filed ${esc(fmtDate(n.createdAt))}</span></div>
     <div class="redrule"></div>
     <div class="card-body">
-      <p class="n-text ${n.kind==="quote"?"quote":""}">${esc(n.text)}</p>
+      <p class="n-text ${n.kind==="quote"?"quote":""}">${richOf(n.text, n.html)}</p>
       ${src ? `<p class="n-src">${src}</p>` : ""}
-      ${n.take ? `<div class="n-take"><p class="label" style="margin-bottom:4px">My take</p><p style="white-space:pre-wrap">${esc(n.take)}</p></div>` : ""}
+      ${n.take ? `<div class="n-take"><p class="label" style="margin-bottom:4px">My take</p><p style="white-space:pre-wrap">${richOf(n.take, n.takeHtml)}</p></div>` : ""}
       ${tags}
       ${opts.folders ? folderLine(n) : ""}
       ${marg}
     </div>`;
 }
 function rowHtml(n, extra="", after=""){
-  return `<div class="link-row k-${n.kind}"><div class="body" data-open="${esc(n.id)}" role="link" tabindex="0"><p class="mono"><span class="no">${numStr(n)}</span> · ${esc(KINDS[n.kind])}${srcKey(n)? " · "+esc(n.source.title):""}</p><p ${n.kind==="quote"?'style="font-style:italic"':""}>${esc(n.text)}</p>${extra}</div>${after}</div>`;
+  return `<div class="link-row ${kcls(n)}"><div class="body" data-open="${esc(n.id)}" role="link" tabindex="0"><p class="mono"><span class="no">${numStr(n)}</span> · ${esc(KINDS[n.kind])}${srcKey(n)? " · "+esc(n.source.title):""}</p><p ${n.kind==="quote"?'style="font-style:italic"':""}>${esc(n.text)}</p>${extra}</div>${after}</div>`;
 }
 
 function render(){
+  syncPrefsFromMeta();
+  processPendingQuick();
   renderMast();
   if(state.view === "reflect") renderReflect();
   else if(state.view === "capture") renderCapture();
@@ -252,6 +404,7 @@ function render(){
   else if(state.view === "note") renderNote();
   else if(state.view === "folders") renderFolders();
   else if(state.view === "folder") renderFolder();
+  else if(state.view === "quick") renderQuick();
 }
 function renderMast(){
   const n = state.notes.size;
@@ -278,7 +431,7 @@ function renderReflect(){
   if(state.ai.qFor !== n.id){ state.ai.qFor = n.id; state.ai.questions = null; state.ai.err = ""; }
   renderDrawer(n);
   $("#r-card").innerHTML = cardFace(n, {marg:true, folders:true});
-  $("#r-card-wrap").className = "card reflect-card k-" + n.kind + (T.running? " timing":"") + (T.left<=0? " timeup":"");
+  $("#r-card-wrap").className = "card reflect-card " + kcls(n) + (T.running? " timing":"") + (T.left<=0? " timeup":"");
   const doneToday = n.lastReflectedAt && dkey(n.lastReflectedAt) === todayKey();
   $("#r-stamp").innerHTML = doneToday ? `<span class="stamp">Reflected ${esc(new Date().toLocaleDateString("en-GB",{day:"numeric",month:"short"}))}</span>` : "";
   $("#r-ask").hidden = !state.ai.sample;
@@ -362,9 +515,10 @@ function saveReflection(requireText){
   if(state.readOnly) return toast("This copy is view-only.");
   const n = currentPick(); if(!n) return;
   const txt = $("#r-text").value.trim();
+  const rhtml = hasFormatting($("#r-text").html) ? $("#r-text").html : "";
   if(requireText && !txt){ toast("Write something first, or choose “Just pondered it”."); $("#r-text").focus(); return; }
   const c = clone(n), now = Date.now(), t = todayKey();
-  if(txt) c.expansions = [...c.expansions, {at:now, text:txt, via:"reflect"}];
+  if(txt) c.expansions = [...c.expansions, {at:now, text:txt, html:rhtml, via:"reflect"}];
   c.lastReflectedAt = now; c.reflectCount = (c.reflectCount||0) + 1;
   const m = clone(state.meta);
   m.todayPick = {date:t, id:c.id};
@@ -445,22 +599,27 @@ function syncLabels(){
 function setRadio(name, val){ const r = $(`#c-form input[name="${name}"][value="${val}"]`); if(r) r.checked = true; }
 function fillForm(n){
   setRadio("kind", n.kind); setRadio("src", n.source.type === "other" ? "book" : n.source.type);
-  $("#c-text").value = n.text; $("#c-take").value = n.take;
+  if(n.html) $("#c-text").html = n.html; else $("#c-text").value = n.text;
+  if(n.takeHtml) $("#c-take").html = n.takeHtml; else $("#c-take").value = n.take;
+  setRadio("ncol", n.color || "auto");
   $("#c-title").value = n.source.title; $("#c-author").value = n.source.author; $("#c-loc").value = n.source.loc;
   $("#c-tags").value = (n.tags||[]).join(", ");
   $("#c-err").hidden = true;
 }
 function clearForm(keepSource){
   $("#c-text").value = ""; $("#c-take").value = ""; $("#c-err").hidden = true;
-  if(!keepSource){ $("#c-title").value = ""; $("#c-author").value = ""; $("#c-loc").value = ""; $("#c-tags").value = ""; }
+  if(!keepSource){ $("#c-title").value = ""; $("#c-author").value = ""; $("#c-loc").value = ""; $("#c-tags").value = ""; setRadio("ncol", "auto"); }
   resetParsedHint();
 }
-function resetParsedHint(){ const h = $("#c-parsed"); h.className = "hint"; h.textContent = "Tip: in Apple Books, select a passage, tap Share, then Copy, and paste it here. The title and author fill in for you."; }
+function resetParsedHint(){ const h = $("#c-parsed"); h.textContent = ""; h.hidden = true; }
 function readForm(){
   const f = $("#c-form");
   return {
     kind: f.kind.value || "quote",
     text: $("#c-text").value.trim(), take: $("#c-take").value.trim(),
+    html: hasFormatting($("#c-text").html) ? $("#c-text").html : "",
+    takeHtml: hasFormatting($("#c-take").html) ? $("#c-take").html : "",
+    color: f.ncol.value || "auto",
     source: {type: f.src.value || "book", title: $("#c-title").value.trim(), author: $("#c-author").value.trim(), loc: $("#c-loc").value.trim()},
     tags: parseTags($("#c-tags").value)
   };
@@ -507,7 +666,7 @@ function tryParse(){
   if(p.title) $("#c-title").value = p.title;
   if(p.author) $("#c-author").value = p.author;
   if(p.title || p.author) $("#c-loc").value = "";
-  const h = $("#c-parsed"); h.className = "hint ok"; h.textContent = "Filled in from Apple Books: " + [p.title, p.author].filter(Boolean).join(", ") + ". Add a page number if you want one.";
+  const h = $("#c-parsed"); h.textContent = "From Apple Books"; h.hidden = false;
   syncLabels();
 }
 
@@ -551,7 +710,7 @@ function renderLibrary(){
   $("#l-count").textContent = state.ready ? (arr.length === state.notes.size ? "" : arr.length + " of " + state.notes.size + " cards") : "";
   const grid = $("#l-grid");
   if(!state.ready){ grid.innerHTML = `<p class="loading">Opening the catalogue…</p>`; return; }
-  if(!state.notes.size){ grid.innerHTML = `<div class="card empty" style="grid-column:1/-1"><h3>No cards yet</h3><p>Everything you file shows up here, ready to search, filter by source or tag, and connect.</p><div class="row"><a class="btn primary" href="#capture">File your first card</a><button class="btn" type="button" data-act="examples">Add 3 example cards</button></div></div>`; return; }
+  if(!state.notes.size){ grid.innerHTML = `<div class="card empty" style="grid-column:1/-1"><h3>No cards yet</h3><div class="row"><a class="btn primary" href="#capture">File your first card</a><button class="btn" type="button" data-act="examples">Add 3 example cards</button></div></div>`; return; }
   if(!arr.length){ grid.innerHTML = `<p class="hint" style="grid-column:1/-1">No cards match. <button class="btn small ghost" type="button" data-act="clearfilters">Clear filters</button></p>`; return; }
   grid.innerHTML = arr.map(n => {
     const meta = [];
@@ -559,9 +718,9 @@ function renderLibrary(){
     if(n.links.length) meta.push(`<span>${n.links.length} connected</span>`);
     const nf = foldersOf(n.id).length; if(nf) meta.push(`<span>in ${nf} ${nf===1?"folder":"folders"}</span>`);
     n.tags.slice(0,3).forEach(t => meta.push(`<span>#${esc(t)}</span>`));
-    return `<button type="button" class="lcard k-${n.kind}" data-open="${esc(n.id)}">
+    return `<button type="button" class="lcard ${kcls(n)}" data-open="${esc(n.id)}">
       <span class="lc-head mono"><span class="no">${numStr(n)}</span><span>${esc(KINDS[n.kind])}</span></span>
-      <span class="lc-text ${n.kind==="quote"?"quote":""}">${esc(n.text)}</span>
+      <span class="lc-text ${n.kind==="quote"?"quote":""}">${richOf(n.text, n.html)}</span>
       ${srcKey(n) ? `<span class="lc-src">${esc(n.source.title)}${n.source.author? ", "+esc(n.source.author):""}</span>` : ""}
       ${meta.length ? `<span class="lc-meta">${meta.join("")}</span>` : ""}
     </button>`;
@@ -576,14 +735,15 @@ function renderNote(){
   $("#n-rest").hidden = !n;
   $$("#n-reflect, #n-edit, #n-dup, #n-delete").forEach(b => b.hidden = !n);
   if(!n){ $("#n-card").innerHTML = state.ready ? "" : `<p class="loading">Finding the card…</p>`; return; }
-  $("#n-card").innerHTML = `<article class="card k-${n.kind}">${cardFace(n, {marg:true})}</article>`;
-  $("#n-tags").innerHTML = n.tags.length ? n.tags.map(t => `<span class="chip">#${esc(t)}<button type="button" class="x" data-rmtag="${esc(t)}" aria-label="Remove tag ${esc(t)}">×</button></span>`).join("") : `<span class="hint">No tags yet.</span>`;
+  $("#n-card").innerHTML = `<article class="card ${kcls(n)}">${cardFace(n, {marg:true})}</article>`;
+  $("#n-tags").innerHTML = n.tags.length ? n.tags.map(t => `<span class="chip">#${esc(t)}<button type="button" class="x" data-rmtag="${esc(t)}" aria-label="Remove tag ${esc(t)}">×</button></span>`).join("") : "";
   $("#taglist").innerHTML = allTags().filter(([t]) => !n.tags.includes(t)).map(([t]) => `<option value="${esc(t)}"></option>`).join("");
   const nfs = foldersOf(n.id);
-  $("#n-folders").innerHTML = nfs.length ? nfs.map(f => folderChip(f, `data-gofolder="${esc(f.id)}"`)).join("") : `<span class="hint">Not in any folder yet.</span>`;
+  $("#n-folders").innerHTML = nfs.length ? nfs.map(f => folderChip(f, `data-gofolder="${esc(f.id)}"`)).join("") : "";
+  $("#n-folders").hidden = !nfs.length; $("#n-tags").hidden = !n.tags.length;
   const linked = n.links.map(get).filter(Boolean);
   $("#n-links").innerHTML = linked.length ? linked.map(l => rowHtml(l, "", `<button class="btn small ghost" type="button" data-unlink="${esc(l.id)}" aria-label="Disconnect ${numStr(l)}">Disconnect</button>`)).join("")
-    : `<p class="hint">No connections yet. Link this card to others that support it, argue with it, or show it in action.</p>`;
+    : `<p class="hint">None yet.</p>`;
   $("#n-suggest-wrap").hidden = !state.ai.sample || state.notes.size < 3;
   const sg = state.ai.sugg;
   const list = $("#n-suggest-list");
@@ -667,7 +827,7 @@ function openPicker(fromId){
       const arr = [...state.notes.values()].filter(n => n.id !== fromId && !cur.links.includes(n.id))
         .filter(n => !q || [n.text, n.take, n.source.title, n.source.author, n.tags.join(" "), numStr(n)].join(" ").toLowerCase().includes(q))
         .sort((a,b) => b.createdAt - a.createdAt).slice(0,40);
-      $("#m-list").innerHTML = arr.length ? arr.map(n => `<button type="button" class="pick k-${n.kind}" data-pick="${esc(n.id)}"><span class="mono"><span style="color:var(--red)">${numStr(n)}</span> · ${esc(KINDS[n.kind])}${srcKey(n)? " · "+esc(n.source.title):""}</span><p ${n.kind==="quote"?'style="font-style:italic"':""}>${esc(n.text)}</p></button>`).join("") : `<p class="hint">No other cards to connect${q? " match that search":""}.</p>`;
+      $("#m-list").innerHTML = arr.length ? arr.map(n => `<button type="button" class="pick ${kcls(n)}" data-pick="${esc(n.id)}"><span class="mono"><span style="color:var(--red)">${numStr(n)}</span> · ${esc(KINDS[n.kind])}${srcKey(n)? " · "+esc(n.source.title):""}</span><p ${n.kind==="quote"?'style="font-style:italic"':""}>${esc(n.text)}</p></button>`).join("") : `<p class="hint">No other cards to connect${q? " match that search":""}.</p>`;
     };
     $("#m-q").addEventListener("input", draw);
     $("#m-list").addEventListener("click", async e => {
@@ -727,19 +887,22 @@ let toastT = null;
 function toast(msg){ const t = $("#toast"); t.textContent = msg; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true; }, 3200); }
 
 /* ---------- textarea autosize ---------- */
-function autosize(ta){ ta.style.height = "auto"; ta.style.height = Math.max(ta.scrollHeight, 32*5) + "px"; }
+function autosize(ta){ if(!ta || ta.tagName !== "TEXTAREA") return; ta.style.height = "auto"; ta.style.height = Math.max(ta.scrollHeight, 32*5) + "px"; }
 
 /* ---------- routing ---------- */
 function route(){
-  const h = decodeURIComponent(location.hash.slice(1));
+  let h = location.hash.slice(1); try{ h = decodeURIComponent(h); }catch(e){}
   let view = "reflect", noteId = null, folderId = null;
-  if(h.startsWith("note-")){ view = "note"; noteId = h.slice(5); }
+  if(h.startsWith("quick=")){ view = "quick"; state.pendingQuick = h.slice(6); }
+  else if(h.startsWith("note-")){ view = "note"; noteId = h.slice(5); }
   else if(h.startsWith("folder-")){ view = "folder"; folderId = h.slice(7); }
-  else if(["reflect","capture","library","folders"].includes(h)) view = h;
+  else if(["reflect","capture","library","folders","quick"].includes(h)) view = h;
   if(state.view === "capture" && view !== "capture" && state.editingId){ state.editingId = null; clearForm(false); }
   if(view !== "capture" && state.linkTo && state.view === "capture"){ state.linkTo = null; }
   if(view === "reflect") drawerShown = null;
   state.view = view; state.noteId = noteId; state.folderId = folderId;
+  document.body.classList.toggle("quick", view === "quick");
+  if(view === "quick") setTimeout(() => { const q = $("#q-text"); if(q && $("#lock").hidden) q.focus(); }, 60);
   $$(".view").forEach(v => v.classList.toggle("on", v.id === "view-" + view));
   if(view === "note") $("#n-expand").value = "";
   render();
@@ -788,12 +951,12 @@ $("#r-connect").addEventListener("click", () => { const n = currentPick(); if(n)
 $("#r-ask").addEventListener("click", askQuestions);
 $("#r-drawer").addEventListener("click", () => { drawerShown = null; renderReflect(); });
 let rDraftT = null;
-$("#r-text").addEventListener("input", e => { autosize(e.target); clearTimeout(rDraftT); rDraftT = setTimeout(() => lsSet("cp.draft.r", e.target.value), 500); });
+$("#r-text").addEventListener("input", e => { autosize(e.target); clearTimeout(rDraftT); rDraftT = setTimeout(() => lsSet("cp.draft.r", $("#r-text").html), 500); });
 
 $("#c-form").addEventListener("submit", submitForm);
 $("#c-form").addEventListener("change", e => { if(e.target.name === "kind" || e.target.name === "src") syncLabels(); });
 let cDraftT = null;
-$("#c-text").addEventListener("input", e => { tryParse(); if(!state.editingId){ clearTimeout(cDraftT); cDraftT = setTimeout(() => lsSet("cp.draft.c", $("#c-text").value), 500); } $("#c-err").hidden = true; });
+$("#c-text").addEventListener("input", e => { tryParse(); if(!state.editingId){ clearTimeout(cDraftT); cDraftT = setTimeout(() => lsSet("cp.draft.c", $("#c-text").html), 500); } $("#c-err").hidden = true; });
 $("#c-title").addEventListener("change", () => {
   const k = $("#c-title").value.trim().toLowerCase(); const s = sources().find(x => x.key === k);
   if(s){ if(!$("#c-author").value.trim()) $("#c-author").value = s.author || ""; setRadio("src", s.type === "other" ? "book" : s.type); syncLabels(); }
@@ -815,7 +978,8 @@ $("#n-expand-save").addEventListener("click", () => {
   if(state.readOnly) return toast("This copy is view-only.");
   const n = get(state.noteId); const v = $("#n-expand").value.trim(); if(!n) return;
   if(!v){ $("#n-expand").focus(); return; }
-  const c = clone(n); c.expansions = [...c.expansions, {at:Date.now(), text:v, via:"manual"}];
+  const xh = hasFormatting($("#n-expand").html) ? $("#n-expand").html : "";
+  const c = clone(n); c.expansions = [...c.expansions, {at:Date.now(), text:v, html:xh, via:"manual"}];
   $("#n-expand").value = ""; Store.saveNote(c); toast("Added to " + numStr(c) + ".");
 });
 $("#n-link").addEventListener("click", () => openPicker(state.noteId));
@@ -838,7 +1002,7 @@ function renderFolders(){
   if(!state.ready){ g.innerHTML = `<p class="loading">Opening your folders…</p>`; return; }
   const arr = [...state.folders.values()].sort((a,b) => b.updatedAt - a.updatedAt);
   g.innerHTML = arr.length ? arr.map(folderTile).join("") :
-    `<div class="card empty" style="grid-column:1/-1"><h3>No folders yet</h3><p>A folder gathers cards around one idea or thesis, like “Attention is the real currency” or “Notes towards an essay on rest”. A card can sit in as many folders as you like.</p><div class="row"><button class="btn primary" type="button" data-newfolder="1">Make your first folder</button></div></div>`;
+    `<div class="card empty" style="grid-column:1/-1"><h3>No folders yet</h3><div class="row"><button class="btn primary" type="button" data-newfolder="1">Make your first folder</button></div></div>`;
 }
 function renderFolder(){
   const f = state.folders.get(state.folderId);
@@ -848,14 +1012,14 @@ function renderFolder(){
   if(!f){ if(!state.ready) $("#fd-head").innerHTML = ""; return; }
   $("#view-folder").style.setProperty("--fc", fcol(f));
   const cards = f.noteIds.map(get).filter(Boolean);
-  $("#fd-head").innerHTML = `<p class="label" style="color:#4a5a73">Folder · ${cards.length} ${cards.length===1?"card":"cards"}</p><h2 style="color:#25344F;margin-top:4px">${esc(f.name)}</h2>` +
+  $("#fd-head").innerHTML = `<p class="label" style="color:var(--folder-ink);opacity:.7">Folder · ${cards.length} ${cards.length===1?"card":"cards"}</p><h2 style="color:#25344F;margin-top:4px">${esc(f.name)}</h2>` +
     (f.thesis ? `<p class="fd-thesis">${esc(f.thesis)}</p>` : `<p class="fd-thesis" style="opacity:.6;font-size:17px">No thesis yet. Edit the folder to write down the idea these cards build towards.</p>`);
   $("#fd-list").innerHTML = cards.length ? cards.map((n,i) => `<li class="fd-item"><span class="fd-n">${i+1}</span>${rowHtml(n, "", `<span class="fd-ctrl"><button class="btn small ghost" type="button" data-fdmove="${i}" data-dir="-1" ${i===0?"disabled":""} aria-label="Move ${numStr(n)} up">↑</button><button class="btn small ghost" type="button" data-fdmove="${i}" data-dir="1" ${i===cards.length-1?"disabled":""} aria-label="Move ${numStr(n)} down">↓</button><button class="btn small ghost" type="button" data-fdremove="${esc(n.id)}" aria-label="Take ${numStr(n)} out of this folder">✕</button></span>`)}</li>`).join("")
-    : `<p class="hint">This folder is empty. Add cards from your library, or write a new one straight into it.</p>`;
+    : `<p class="hint">No cards yet.</p>`;
 }
 function openFolderEditor(f, onCreated){
   const color = f ? f.color : Object.keys(FOLDER_COLORS)[state.folders.size % 6];
-  const sw = Object.entries(FOLDER_COLORS).map(([k,v]) => `<span class="sw"><input type="radio" name="fecol" id="fe-c-${k}" value="${k}" ${k===color?"checked":""}><label for="fe-c-${k}" style="--c:${v}" title="${FOLDER_LABELS[k]}"><span style="position:absolute;left:-9999px">${FOLDER_LABELS[k]}</span></label></span>`).join("");
+  const sw = Object.entries(FOLDER_COLORS).map(([k,v]) => `<span class="sw"><input type="radio" name="fecol" id="fe-c-${k}" value="${k}" ${k===color?"checked":""}><label for="fe-c-${k}" style="--c:var(--fo-${k})" title="${FOLDER_LABELS[k]}"><span style="position:absolute;left:-9999px">${FOLDER_LABELS[k]}</span></label></span>`).join("");
   openModal(f ? "Edit folder" : "New folder", `<div class="stack" style="gap:16px">
       <div class="field"><label for="fe-name">Folder name</label><input type="text" id="fe-name" placeholder="e.g. Attention is a choice" autocomplete="off"></div>
       <div class="field"><label for="fe-thesis">Thesis or central idea <span style="text-transform:none;letter-spacing:0">(optional)</span></label><textarea id="fe-thesis" placeholder="What are these cards building towards?"></textarea></div>
@@ -879,12 +1043,12 @@ function openFolderEditor(f, onCreated){
 }
 function openFolderPicker(nid){
   const n = get(nid); if(!n) return;
-  openModal("Add " + numStr(n) + " to folders", `<p class="hint" style="margin-bottom:10px">Tap to add or take out. The card stays in your library either way.</p><div class="pick-list" id="m-flist"></div>`,
+  openModal("Add " + numStr(n) + " to folders", `<div class="pick-list" id="m-flist"></div>`,
     [{label:"New folder", close:false, run:() => { closeModal(); openFolderEditor(null, f => { addToFolder(f.id, nid); toast("Created “" + f.name + "” with " + numStr(n) + " in it."); }); }}, {label:"Done", cls:"primary"}],
     () => {
       const draw = () => {
         const arr = [...state.folders.values()].sort((a,b) => a.name.localeCompare(b.name));
-        $("#m-flist").innerHTML = arr.length ? arr.map(f => { const inF = f.noteIds.includes(nid); return `<button type="button" class="pick" data-togfolder="${esc(f.id)}" aria-pressed="${inF}" style="border-left:6px solid ${fcol(f)}"><span class="mono" style="${inF?"color:var(--ink)":""}">${inF ? "✓ In this folder" : "Add to this folder"}</span><p style="font-style:italic">${esc(f.name)}</p></button>`; }).join("") : `<p class="hint">No folders yet. Make one with the button below.</p>`;
+        $("#m-flist").innerHTML = arr.length ? arr.map(f => { const inF = f.noteIds.includes(nid); return `<button type="button" class="pick" data-togfolder="${esc(f.id)}" aria-pressed="${inF}" style="border-left:6px solid ${fcol(f)}"><span class="mono" style="${inF?"color:var(--ink)":""}">${inF ? "✓ In this folder" : "Add to this folder"}</span><p style="font-style:italic">${esc(f.name)}</p></button>`; }).join("") : `<p class="hint">No folders yet.</p>`;
       };
       $("#m-flist").addEventListener("click", async e => {
         const b = e.target.closest("[data-togfolder]"); if(!b) return;
@@ -897,14 +1061,14 @@ function openFolderPicker(nid){
 }
 function openFolderCardPicker(fid){
   const f0 = state.folders.get(fid); if(!f0) return;
-  openModal("Add cards to “" + f0.name + "”", `<input type="search" id="m-q" placeholder="Search your cards" aria-label="Search cards"><p class="hint" style="margin-top:8px">Tap a card to add it. It stays in your library and any other folders.</p><div class="pick-list" id="m-list" style="margin-top:10px"></div>`, [{label:"Done", cls:"primary"}], () => {
+  openModal("Add cards to “" + f0.name + "”", `<input type="search" id="m-q" placeholder="Search your cards" aria-label="Search cards"><div class="pick-list" id="m-list" style="margin-top:12px"></div>`, [{label:"Done", cls:"primary"}], () => {
     const draw = () => {
       const f = state.folders.get(fid); if(!f) return;
       const q = ($("#m-q").value || "").toLowerCase().trim();
       const arr = [...state.notes.values()]
         .filter(n => !q || [n.text, n.take, n.source.title, n.source.author, n.tags.join(" "), numStr(n)].join(" ").toLowerCase().includes(q))
         .sort((a,b) => b.createdAt - a.createdAt).slice(0,60);
-      $("#m-list").innerHTML = arr.length ? arr.map(n => { const inF = f.noteIds.includes(n.id); return `<button type="button" class="pick k-${n.kind}" data-fpick="${esc(n.id)}" aria-pressed="${inF}"><span class="mono">${inF ? "✓ In folder · " : ""}<span style="color:var(--k)">${numStr(n)}</span> · ${esc(KINDS[n.kind])}${srcKey(n) ? " · " + esc(n.source.title) : ""}</span><p ${n.kind==="quote"?'style="font-style:italic"':""}>${esc(n.text)}</p></button>`; }).join("") : `<p class="hint">No cards match.</p>`;
+      $("#m-list").innerHTML = arr.length ? arr.map(n => { const inF = f.noteIds.includes(n.id); return `<button type="button" class="pick ${kcls(n)}" data-fpick="${esc(n.id)}" aria-pressed="${inF}"><span class="mono">${inF ? "✓ In folder · " : ""}<span style="color:var(--k)">${numStr(n)}</span> · ${esc(KINDS[n.kind])}${srcKey(n) ? " · " + esc(n.source.title) : ""}</span><p ${n.kind==="quote"?'style="font-style:italic"':""}>${esc(n.text)}</p></button>`; }).join("") : `<p class="hint">No cards match.</p>`;
     };
     $("#m-q").addEventListener("input", draw);
     $("#m-list").addEventListener("click", async e => {
@@ -952,7 +1116,7 @@ async function buildFolderPdf(f){
   const M = 66, CW = W - 2*M, BOTTOM = H - 70;
   const INK = [37,52,79], MUTED = [97,120,145], RULE = [201,208,224];
   const KC = {quote:[138,52,64], thought:[101,97,63], takeaway:[74,98,131]};
-  const fc = hexRgb(fcol(f));
+  const fc = hexRgb(fhex(f));
   let y = M;
   const setF = (font, style, size, color) => { doc.setFont(font, style); doc.setFontSize(size); doc.setTextColor(color[0], color[1], color[2]); };
   const ensure = h => { if(y + h > BOTTOM){ doc.addPage(); y = M; } };
@@ -1095,7 +1259,6 @@ function setGateMode(m){
   $("#g-submit").textContent = m === "signup" ? "Create account" : "Sign in";
   $("#g-toggle").textContent = m === "signup" ? "Have an account? Sign in" : "New here? Create an account";
   $("#g-pass").setAttribute("autocomplete", m === "signup" ? "new-password" : "current-password");
-  $("#gate-sub").textContent = m === "signup" ? "Create your account. Use a password of at least 6 characters; you’ll sign in with it on each device." : "Sign in to your card box. Your cards stay in sync across your iPad, iPhone and Mac, and work offline too.";
   $("#g-err").hidden = true;
 }
 function authMessage(e){
@@ -1130,8 +1293,8 @@ $("#gate-form").addEventListener("submit", async e => {
 $("#g-toggle").addEventListener("click", () => setGateMode(gateMode === "signup" ? "signin" : "signup"));
 $("#g-forgot").addEventListener("click", async () => {
   const email = $("#g-email").value.trim(); const err = $("#g-err");
-  if(!email){ err.textContent = "Type your email above first, then tap “Forgot password”."; err.hidden = false; return; }
-  try{ await sendPasswordResetEmail(Store.auth, email); err.textContent = "Check your inbox for a link to reset your password."; err.hidden = false; }
+  if(!email){ err.textContent = "Enter your email first."; err.hidden = false; return; }
+  try{ await sendPasswordResetEmail(Store.auth, email); err.textContent = "Reset link sent. Check your inbox."; err.hidden = false; }
   catch(ex){ err.textContent = authMessage(ex); err.hidden = false; }
 });
 
@@ -1153,18 +1316,33 @@ async function countPdfPages(blob){ try{ const t = await blob.slice(0, Math.min(
 const plural = (n, w) => n + " " + w + (n === 1 ? "" : "s");
 function openAccount(){
   const u = state.user || {};
-  openModal("Account and backups", `<div class="stack" style="gap:16px">
+  const pr = currentPrefs();
+  const pals = [["classic","Commonplace",["#EFE6DD","#25344F","#632024","#AFB8CD"]],["bloom","Bloom",["#EBEFE0","#F98093","#407ADD","#699407"]],["mono","Mono",["#F4F4F2","#BDBDBD","#6B6B6B","#161616"]]];
+  openModal("Settings", `<div class="stack" style="gap:18px">
+      <div class="stack" style="gap:8px">
+        <span class="label">Palette</span>
+        <div class="pal-row">${pals.map(([id,name,c]) => `<button type="button" class="pal" data-pal="${id}" aria-pressed="${pr.palette===id}"><span class="pal-sw">${c.map(x => `<i style="background:${x}"></i>`).join("")}</span><span>${name}</span></button>`).join("")}</div>
+        <label class="switch"><input type="checkbox" id="tex-on" ${pr.texture ? "checked" : ""}> Paper texture</label>
+      </div>
       <div class="kv"><span class="label">Signed in as</span><span>${esc(u.email || "")}</span></div>
+      <div class="row"><button class="btn small" type="button" id="ac-reset">Reset password</button></div>
       <div class="stack" style="gap:8px">
         <span class="label">Backups</span>
         <div class="row"><button class="btn small" type="button" id="ac-backup">Save a backup file</button><button class="btn small" type="button" id="ac-import">Import cards</button></div>
-        <p class="hint">Import a backup from this app or from the claude.ai version (Library → Copy backup). Importing the same backup twice updates cards rather than doubling them.</p>
       </div>
+      <div class="stack" style="gap:8px" id="ac-lock"></div>
       <div class="kv"><span class="label">Your user ID (for locking the database, see README)</span><code>${esc(u.uid || "")}</code></div>
       <p class="hint">Commonplace ${APP_VERSION} · ${plural(state.notes.size,"card")} · ${plural(state.folders.size,"folder")}</p>
     </div>`, [{label:"Sign out", cls:"ghost", run: () => signOut(Store.auth)}, {label:"Done", cls:"primary"}], () => {
       $("#ac-backup").addEventListener("click", () => { const blob = new Blob([toJSON()], {type:"application/json"}); closeModal(); offerFile(blob, "commonplace-backup-" + todayKey() + ".json", "Backup ready", plural(state.notes.size,"card") + " and " + plural(state.folders.size,"folder") + ". Save it to Files or iCloud Drive to keep it safe."); });
       $("#ac-import").addEventListener("click", () => { closeModal(); openImport(); });
+      $$("#m-body [data-pal]").forEach(b => b.addEventListener("click", () => { setPrefs({palette:b.dataset.pal}); $$("#m-body [data-pal]").forEach(x => x.setAttribute("aria-pressed", String(x === b))); }));
+      $("#tex-on").addEventListener("change", e => setPrefs({texture:e.target.checked}));
+      $("#ac-reset").addEventListener("click", async () => {
+        try{ await sendPasswordResetEmail(Store.auth, u.email); toast("Reset link sent to " + u.email + "."); }
+        catch(ex){ toast(authMessage(ex)); }
+      });
+      Lock.renderSettings();
     });
 }
 function parseBackup(text){
@@ -1203,11 +1381,188 @@ function openImport(){
 }
 $("#acct-btn").addEventListener("click", openAccount);
 
+/* ---------- appearance ---------- */
+function currentPrefs(){
+  const pal = lsGet("cp.palette") || "classic";
+  return {palette: ["classic","bloom","mono"].includes(pal) ? pal : "classic", texture: lsGet("cp.texture") !== "off"};
+}
+function applyPrefs(p){
+  const root = document.documentElement;
+  if(p.palette && p.palette !== "classic") root.setAttribute("data-palette", p.palette); else root.removeAttribute("data-palette");
+  root.classList.toggle("tex", p.texture !== false);
+  lsSet("cp.palette", p.palette || "classic"); lsSet("cp.texture", p.texture === false ? "off" : "on");
+  const desk = getComputedStyle(root).getPropertyValue("--desk").trim();
+  if(desk) $$('meta[name="theme-color"]').forEach(m => m.setAttribute("content", desk));
+}
+function setPrefs(change){
+  const p = Object.assign(currentPrefs(), change);
+  applyPrefs(p);
+  state.meta = Object.assign(clone(state.meta), {prefs:p});
+  Store.saveMeta();
+}
+let lastPrefsJSON = "";
+function syncPrefsFromMeta(){
+  const p = state.meta && state.meta.prefs; if(!p) return;
+  const j = JSON.stringify(p); if(j === lastPrefsJSON) return;
+  lastPrefsJSON = j;
+  const cur = currentPrefs();
+  if(cur.palette !== p.palette || cur.texture !== p.texture) applyPrefs(p);
+}
+
+/* ---------- sign-in: show password ---------- */
+$("#g-show").addEventListener("click", () => {
+  const i = $("#g-pass"), show = i.type === "password";
+  i.type = show ? "text" : "password"; $("#g-show").textContent = show ? "Hide" : "Show"; $("#g-show").setAttribute("aria-pressed", String(show));
+});
+
+/* ---------- quick note ---------- */
+function renderQuick(){
+  const recent = [...state.notes.values()].sort((a,b) => b.createdAt - a.createdAt).slice(0,3);
+  $("#q-recent").innerHTML = recent.map(n => rowHtml(n)).join("");
+}
+function createQuick(text, html, kind){
+  const now = Date.now();
+  const n = normNote({num:nextNum(), kind, text, html: hasFormatting(html) ? html : "", source:{type:"mind"}, createdAt:now, updatedAt:now}, newId());
+  Store.saveNote(n);
+  return n;
+}
+function saveQuick(){
+  if(state.readOnly) return toast("This copy is view-only.");
+  const ed = $("#q-text"); const text = ed.value.trim();
+  if(!text){ ed.focus(); return; }
+  if(!state.ready){ toast("Still opening your cards. Try again in a moment."); return; }
+  const kind = (document.querySelector('input[name="qkind"]:checked') || {}).value || "thought";
+  const n = createQuick(text, ed.html, kind);
+  ed.value = ""; lsSet("cp.draft.q", "");
+  $("#q-status").textContent = "Saved as " + numStr(n);
+  setTimeout(() => { if($("#q-status").textContent === "Saved as " + numStr(n)) $("#q-status").textContent = ""; }, 4000);
+  ed.focus();
+}
+$("#q-save").addEventListener("click", saveQuick);
+$("#q-text").addEventListener("keydown", e => { if(e.key === "Enter" && (e.metaKey || e.ctrlKey)){ e.preventDefault(); saveQuick(); } });
+let qDraftT = null;
+$("#q-text").addEventListener("input", () => { clearTimeout(qDraftT); qDraftT = setTimeout(() => lsSet("cp.draft.q", $("#q-text").html), 400); $("#q-status").textContent = ""; });
+{ const dq = lsGet("cp.draft.q"); if(dq) $("#q-text").html = dq; }
+function processPendingQuick(){
+  if(!state.pendingQuick || !state.ready || !Store.uid) return;
+  const text = state.pendingQuick.trim(); state.pendingQuick = null;
+  try{ history.replaceState(null, "", "#quick"); }catch(e){}
+  if(!text) return;
+  const n = createQuick(text, "", "thought");
+  $("#q-status").textContent = "Saved as " + numStr(n);
+}
+applyPrefs(currentPrefs());
+
+/* ---------- Face ID / Touch ID lock ----------
+   A privacy lock for this device. It uses a passkey (WebAuthn) kept in your iCloud Keychain:
+   opening the app asks Face ID or Touch ID before showing your cards. Your Firebase sign-in stays in place underneath. */
+const b64u = buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
+const rand = n => crypto.getRandomValues(new Uint8Array(n));
+const Lock = {
+  locked:false, hiddenAt:0,
+  key(){ return "cp.lock." + (state.user ? state.user.uid : ""); },
+  settings(){ try{ return JSON.parse(lsGet(this.key()) || "null"); }catch(e){ return null; } },
+  enabled(){ const s = this.settings(); return !!(s && s.on); },
+  async available(){
+    try{ return !!(window.PublicKeyCredential && await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable()); }catch(e){ return false; }
+  },
+  lock(){
+    this.locked = true;
+    $("#lock-err").hidden = true; $("#lock-pw").hidden = true; $("#lock-pw-toggle").hidden = false;
+    $("#lock-email").textContent = (state.user && state.user.email) || "your account";
+    $("#lock").hidden = false;
+    document.querySelector("main").setAttribute("aria-hidden", "true");
+    if(T.running) toggleTimer();
+    closeModal();
+  },
+  unlock(){
+    this.locked = false; $("#lock").hidden = true; $("#lock-pass").value = "";
+    document.querySelector("main").removeAttribute("aria-hidden");
+  },
+  async verify(){
+    const err = $("#lock-err"); err.hidden = true;
+    const btn = $("#lock-go"); btn.disabled = true;
+    try{
+      const cred = await navigator.credentials.get({publicKey:{
+        challenge: rand(32), rpId: location.hostname, userVerification: "required", timeout: 60000,
+        allowCredentials: []   // any Commonplace passkey for this account, so one made on another device works too
+      }});
+      const flags = new Uint8Array(cred.response.authenticatorData)[32];
+      const handle = cred.response.userHandle ? new TextDecoder().decode(cred.response.userHandle) : "";
+      if(!(flags & 0x04)) throw {name:"NotVerified"};
+      if(state.user && handle && handle !== state.user.uid) throw {name:"WrongAccount"};
+      this.unlock();
+    }catch(e){
+      const n = e && e.name;
+      err.textContent = n === "NotAllowedError" ? "Didn’t unlock. Tap Unlock to try again, or use your password."
+        : n === "WrongAccount" ? "That passkey belongs to a different Commonplace account. Use your password instead."
+        : "Face ID or Touch ID isn’t available right now. Use your password instead.";
+      err.hidden = false;
+    }
+    btn.disabled = false;
+  },
+  async turnOn(){
+    if(!(await this.available())){ toast("This device can’t use Face ID or Touch ID here."); return false; }
+    try{
+      await navigator.credentials.create({publicKey:{
+        challenge: rand(32),
+        rp: {name:"Commonplace", id: location.hostname},
+        user: {id: new TextEncoder().encode(state.user.uid), name: state.user.email || "Commonplace", displayName: "Commonplace"},
+        pubKeyCredParams: [{type:"public-key", alg:-7}, {type:"public-key", alg:-257}],
+        authenticatorSelection: {authenticatorAttachment:"platform", userVerification:"required", residentKey:"required"},
+        timeout: 60000, attestation: "none"
+      }});
+    }catch(e){
+      if(e && e.name === "InvalidStateError"){ /* this device already has the passkey: fine */ }
+      else { toast(e && e.name === "NotAllowedError" ? "Lock not turned on." : "Couldn’t set up Face ID or Touch ID here."); return false; }
+    }
+    const cur = this.settings() || {};
+    lsSet(this.key(), JSON.stringify({on:true, after: cur.after ?? 5}));
+    toast("Lock turned on for this device.");
+    return true;
+  },
+  turnOff(){ const cur = this.settings() || {}; lsSet(this.key(), JSON.stringify({on:false, after: cur.after ?? 5})); toast("Lock turned off for this device."); },
+  setAfter(min){ const cur = this.settings() || {on:false}; cur.after = min; lsSet(this.key(), JSON.stringify(cur)); },
+  async renderSettings(){
+    const box = $("#ac-lock"); if(!box) return;
+    const avail = await this.available();
+    const s = this.settings() || {on:false, after:5};
+    if(!avail){ box.innerHTML = ""; return; }
+    box.innerHTML = `<span class="label">Face ID / Touch ID lock · this device</span>
+      <div class="row">
+        <button class="btn small ${s.on ? "" : "accent"}" type="button" id="lk-toggle">${s.on ? "Turn lock off" : "Turn lock on"}</button>
+        <label class="hint" for="lk-after" style="display:flex;gap:8px;align-items:center">Lock again after
+          <select id="lk-after" style="width:auto;font-size:14px;padding:6px 8px">
+            ${[[0,"leaving the app"],[5,"5 minutes away"],[30,"30 minutes away"],[240,"4 hours away"]].map(([v,l]) => `<option value="${v}" ${(s.after ?? 5)===v?"selected":""}>${l}</option>`).join("")}
+          </select></label>
+      </div>
+`;
+    $("#lk-toggle").addEventListener("click", async () => { if(this.enabled()) this.turnOff(); else await this.turnOn(); this.renderSettings(); });
+    $("#lk-after").addEventListener("change", e => this.setAfter(+e.target.value));
+  }
+};
+$("#lock-go").addEventListener("click", () => Lock.verify());
+$("#lock-pw-toggle").addEventListener("click", () => { $("#lock-pw").hidden = false; $("#lock-pw-toggle").hidden = true; $("#lock-pass").focus(); });
+$("#lock-pw").addEventListener("submit", async e => {
+  e.preventDefault();
+  const err = $("#lock-err"); err.hidden = true;
+  const pass = $("#lock-pass").value; if(!pass || !state.user) return;
+  $("#lock-pw-go").disabled = true;
+  try{ await signInWithEmailAndPassword(Store.auth, state.user.email, pass); Lock.unlock(); }
+  catch(ex){ err.textContent = authMessage(ex); err.hidden = false; }
+  $("#lock-pw-go").disabled = false;
+});
+document.addEventListener("visibilitychange", () => {
+  if(!state.user || !Lock.enabled()) return;
+  if(document.visibilityState === "hidden"){ Lock.hiddenAt = Date.now(); if((Lock.settings().after ?? 5) === 0) Lock.lock(); }
+  else if(!Lock.locked && Lock.hiddenAt && Date.now() - Lock.hiddenAt > (Lock.settings().after ?? 5) * 60000) Lock.lock();
+});
+
 window.addEventListener("hashchange", route);
 
 /* ---------- boot ---------- */
-const dc = lsGet("cp.draft.c"); if(dc) $("#c-text").value = dc;
-const dr = lsGet("cp.draft.r"); if(dr){ $("#r-text").value = dr; }
+const dc = lsGet("cp.draft.c"); if(dc) $("#c-text").html = dc;
+const dr = lsGet("cp.draft.r"); if(dr){ $("#r-text").html = dr; }
 route();
 autosize($("#r-text"));
 Store.init();

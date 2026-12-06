@@ -46,6 +46,37 @@ Do this on your Mac.
 
 Each device keeps its own copy of your cards, so the app opens instantly and works offline. Anything you add offline syncs as soon as you're back online. The header shows **synced**, **saving…** or **offline · saved on this device**.
 
+## Face ID / Touch ID lock (optional)
+
+On each device, tap **Account** → **Turn lock on** and confirm with Face ID or Touch ID. From then on, opening Commonplace on that device shows a locked screen; tap **Unlock** to open it. You can choose how soon it locks again after you leave the app. If Face ID or Touch ID ever fails, tap **Use password instead**.
+
+The lock uses a passkey saved in your iCloud Keychain. It's a privacy lock for the device: your cards stay protected in Firebase by your account and the database rules either way.
+
+## Quick notes from your Mac's menu bar
+
+Commonplace has a small quick-note screen at `https://muskitoo.github.io/commonplace/#quick`. You can put it one click away in your Mac's menu bar with the Shortcuts app:
+
+1. Open **Shortcuts** and choose **File → New Shortcut**. Name it **Quick note**.
+2. Search the actions on the right for **Ask for Input**, add it, and set the prompt to `Quick note`.
+3. Add **URL Encode** (it uses the text you typed).
+4. Add **URL** and type `https://muskitoo.github.io/commonplace/#quick=` then insert the **URL Encoded Text** variable straight after the `=`.
+5. Add **Open URLs**.
+6. Click the **ⓘ** (shortcut details) and tick **Pin in Menu Bar**. You can also add a keyboard shortcut there.
+
+Now click the Shortcuts icon in the menu bar → **Quick note**, type your thought and press Return. Commonplace opens and files it as a Thought card straight away.
+
+For a blank quick-note screen instead, make a shortcut with just **URL** (`https://muskitoo.github.io/commonplace/#quick`) and **Open URLs**. In the quick-note screen, **⌘ Return** saves.
+
+> The link opens in Safari, so sign in to Commonplace in Safari on your Mac once as well.
+
+## Look and feel
+
+**Settings → Palette** switches between Commonplace, Bloom and Mono, and **Paper texture** turns the grain on or off. Your choice follows you to your other devices.
+
+## Forgot your password?
+
+On the sign-in screen, enter your email and tap **Forgot password**. Or, while signed in, open **Settings → Reset password**. Either way you'll get an email with a link to set a new one. When Safari offers to save it, say yes: from then on your iPhone, iPad and Mac fill it in with Face ID or Touch ID.
+
 ## Part 4 · Bring your cards over from the claude.ai version
 
 1. In the claude.ai version of Commonplace, open **Library** and tap **Copy backup**.

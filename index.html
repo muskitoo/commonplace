@@ -16,7 +16,7 @@
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400;1,6..72,500&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Caveat:wght@500&family=Figtree:wght@400;600&family=IBM+Plex+Mono:wght@400;500&family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;1,6..72,400;1,6..72,500&display=swap" rel="stylesheet">
 <style>
 :root{
   /* layout: a library card catalogue. Every note is a ruled index card on a grey-green desk; the red header rule is the accent, and in Reflect it drains as the 5-minute timer */
@@ -64,6 +64,85 @@
 .k-quote{--k:var(--quote);--kt:var(--quote-tint)}
 .k-thought{--k:var(--thought);--kt:var(--thought-tint)}
 .k-takeaway{--k:var(--takeaway);--kt:var(--takeaway-tint)}
+
+/* shared tokens (Commonplace palette) */
+:root{
+  --sans:"Figtree", ui-sans-serif, system-ui, sans-serif;
+  --hand:"Caveat", "Bradley Hand", "Segoe Print", cursive;
+  --folder-ink:#25344F;
+  --hl:rgba(213,184,147,.45);
+  --n1:#8A3440; --n1t:#FCEFEB; --n2:#4A6283; --n2t:#EEF1F7; --n3:#65613F; --n3t:#F5F3E2;
+  --n4:#8A6A3F; --n4t:#F6EEDF; --n5:#6E5C7E; --n5t:#F1ECF3; --n6:#B0606C; --n6t:#FBE6DF;
+  --fo-tan:#D5B893; --fo-rose:#E2B3BC; --fo-leaf:#CFCB8F; --fo-sky:#BCC4D8; --fo-lavender:#D3CADB; --fo-peony:#F7DDD5;
+  --dq:#FBE6DF; --dqk:#B0606C; --dt:#EDEBCB; --dtk:#8D8B4C; --dk:#E1E5EF; --dkk:#617891;
+  --wood1:#80593f; --wood2:#6F4D38; --wood3:#61432f; --brass:#D5B893; --label-bg:#F7EEDD; --label-ink:#6F4D38;
+  --hi:rgba(255,255,255,.65); --lo:rgba(37,52,79,.06);
+  --grain:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 .07 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --hl:rgba(213,184,147,.25);
+    --n1:#E3A9B3; --n1t:#2F2B47; --n2:#AFB8CD; --n2t:#22344F; --n3:#C1BC77; --n3t:#263245; --n4:#D5B893; --n4t:#2D3040; --n5:#CCC3D1; --n5t:#2B2E4A; --n6:#F7DDD5; --n6t:#32304A;
+    --hi:rgba(255,255,255,.06); --lo:rgba(0,0,0,.25);
+  }
+}
+
+/* Bloom palette: #EBEFE0 / #F98093 / #407ADD / #699407 */
+:root[data-palette="bloom"]{
+  --desk:#EBEFE0; --card:#FBFCF7; --ink:#25302B; --muted:#66705F; --line:#D6DCC7; --rule:#C8D6EE;
+  --red:#F98093; --red-soft:#FCDDE2; --on-accent:#25302B;
+  --quote:#C94B63; --quote-tint:#FFF0F2; --thought:#55790A; --thought-tint:#F1F6E3; --takeaway:#3468C6; --takeaway-tint:#EAF1FC;
+  --spine:#F98093; --spine-on:#407ADD; --tag-bg:#E2E8D3;
+  --logo-back:#F98093; --logo-card:#FBFCF7; --logo-leaf:#699407;
+  --folder-ink:#25302B; --hl:rgba(249,128,147,.28);
+  --n1:#C94B63; --n1t:#FFF0F2; --n2:#3468C6; --n2t:#EAF1FC; --n3:#55790A; --n3t:#F1F6E3;
+  --n4:#A87A12; --n4t:#FCF4DC; --n5:#7A5FC4; --n5t:#F2EEFB; --n6:#5F7356; --n6t:#EEF1E8;
+  --fo-tan:#F4E3B5; --fo-rose:#FCC2CC; --fo-leaf:#CFE3A3; --fo-sky:#BFD3F6; --fo-lavender:#DCD3F2; --fo-peony:#FFE0E5;
+  --dq:#FFDCE2; --dqk:#F98093; --dt:#E1EEC6; --dtk:#699407; --dk:#D9E5FA; --dkk:#407ADD;
+  --wood1:#7FA82A; --wood2:#699407; --wood3:#5A8006; --brass:#F4E3B5; --label-bg:#FBFCF7; --label-ink:#3D5A05;
+  --shadow:0 1px 0 rgba(37,48,43,.05), 0 8px 22px -12px rgba(37,48,43,.24);
+  --hi:rgba(255,255,255,.7); --lo:rgba(37,48,43,.06);
+  color-scheme:light;
+}
+/* Mono palette */
+:root[data-palette="mono"]{
+  --desk:#EEEEEC; --card:#FBFBFA; --ink:#161616; --muted:#6B6B6B; --line:#DADAD7; --rule:#E2E2DF;
+  --red:#161616; --red-soft:#E4E4E1; --on-accent:#FBFBFA;
+  --quote:#161616; --quote-tint:#FBFBFA; --thought:#4A4A4A; --thought-tint:#F3F3F1; --takeaway:#7A7A7A; --takeaway-tint:#EAEAE7;
+  --spine:#BDBDBD; --spine-on:#161616; --tag-bg:#E6E6E3;
+  --logo-back:#BDBDBD; --logo-card:#FBFBFA; --logo-leaf:#6B6B6B;
+  --folder-ink:#161616; --hl:rgba(0,0,0,.1);
+  --n1:#161616; --n1t:#FFFFFF; --n2:#333333; --n2t:#F4F4F2; --n3:#4A4A4A; --n3t:#ECECE9;
+  --n4:#5E5E5E; --n4t:#E3E3E0; --n5:#707070; --n5t:#D9D9D6; --n6:#161616; --n6t:#F8F6F0;
+  --fo-tan:#E2E2DF; --fo-rose:#D6D6D3; --fo-leaf:#CACAC7; --fo-sky:#EDEDEA; --fo-lavender:#BFBFBC; --fo-peony:#F5F5F2;
+  --dq:#FFFFFF; --dqk:#161616; --dt:#EDEDEA; --dtk:#4A4A4A; --dk:#DCDCD9; --dkk:#7A7A7A;
+  --wood1:#4a4a4a; --wood2:#3a3a3a; --wood3:#2c2c2c; --brass:#BDBDBD; --label-bg:#FBFBFA; --label-ink:#161616;
+  --shadow:0 1px 0 rgba(0,0,0,.04), 0 8px 22px -12px rgba(0,0,0,.22);
+  --hi:rgba(255,255,255,.75); --lo:rgba(0,0,0,.05);
+  color-scheme:light;
+}
+@media (prefers-color-scheme: dark){
+  :root[data-palette="bloom"]{
+    --desk:#181D16; --card:#232A20; --ink:#EBEFE0; --muted:#A2AC97; --line:#354031; --rule:#2F3D55;
+    --red:#F98093; --red-soft:#4A2C33; --on-accent:#181D16;
+    --quote:#F98093; --quote-tint:#33262B; --thought:#A6CF57; --thought-tint:#283321; --takeaway:#7FA6EC; --takeaway-tint:#222D40;
+    --spine:#F98093; --spine-on:#7FA6EC; --tag-bg:#303A2B;
+    --logo-back:#F98093; --logo-card:#EBEFE0; --logo-leaf:#A6CF57; --hl:rgba(249,128,147,.22);
+    --n1:#F98093; --n1t:#33262B; --n2:#7FA6EC; --n2t:#222D40; --n3:#A6CF57; --n3t:#283321; --n4:#E7C062; --n4t:#332D1E; --n5:#B9A4F0; --n5t:#2B2740; --n6:#B7C7A8; --n6t:#2A3027;
+    --shadow:0 1px 0 rgba(0,0,0,.2), 0 10px 24px -12px rgba(0,0,0,.6); --hi:rgba(255,255,255,.05); --lo:rgba(0,0,0,.25);
+    color-scheme:dark;
+  }
+  :root[data-palette="mono"]{
+    --desk:#121212; --card:#1C1C1C; --ink:#EDEDED; --muted:#9A9A9A; --line:#303030; --rule:#2A2A2A;
+    --red:#EDEDED; --red-soft:#2E2E2E; --on-accent:#121212;
+    --quote:#EDEDED; --quote-tint:#1C1C1C; --thought:#BDBDBD; --thought-tint:#222222; --takeaway:#8F8F8F; --takeaway-tint:#282828;
+    --spine:#555555; --spine-on:#EDEDED; --tag-bg:#2A2A2A;
+    --logo-back:#777777; --logo-card:#EDEDED; --logo-leaf:#AAAAAA; --hl:rgba(255,255,255,.14);
+    --n1:#EDEDED; --n1t:#1C1C1C; --n2:#D0D0D0; --n2t:#222222; --n3:#B5B5B5; --n3t:#262626; --n4:#9A9A9A; --n4t:#2B2B2B; --n5:#808080; --n5t:#303030; --n6:#EDEDED; --n6t:#171717;
+    --shadow:0 1px 0 rgba(0,0,0,.3), 0 10px 24px -12px rgba(0,0,0,.7); --hi:rgba(255,255,255,.05); --lo:rgba(0,0,0,.3);
+    color-scheme:dark;
+  }
+}
 
 *{box-sizing:border-box}
 [hidden]{display:none !important}
@@ -149,16 +228,16 @@ button.tag:hover{color:var(--ink);border-color:var(--ink)}
 .dw-card::before{content:"";position:absolute;left:9px;right:9px;top:15px;height:1.5px;background:var(--dwk)}
 .dw-card::after{content:"";position:absolute;left:9px;right:9px;top:24px;bottom:0;background:repeating-linear-gradient(to bottom,transparent 0,transparent 8px,rgba(97,120,145,.28) 8px,rgba(97,120,145,.28) 9px)}
 .dw-tab{position:absolute;top:-9px;width:36px;height:10px;background:var(--dwk);border-radius:3px 3px 0 0}
-.d-quote{--dwc:#FBE6DF;--dwk:#B0606C}
-.d-thought{--dwc:#EDEBCB;--dwk:#8D8B4C}
-.d-takeaway{--dwc:#E1E5EF;--dwk:#617891}
+.d-quote{--dwc:var(--dq);--dwk:var(--dqk)}
+.d-thought{--dwc:var(--dt);--dwk:var(--dtk)}
+.d-takeaway{--dwc:var(--dk);--dwk:var(--dkk)}
 .dw-card.flipped{transform:rotateX(-40deg)}
 .dw-card.lift{transform:translateY(-92px) rotate(-4deg);box-shadow:0 16px 26px -12px rgba(37,52,79,.5);z-index:60 !important}
 .dw-num{position:absolute;left:10px;top:1px;font-family:var(--mono);font-size:10px;letter-spacing:.06em;color:var(--dwk);opacity:0;transition:opacity .3s ease .25s}
 .lift .dw-num{opacity:1}
-.dw-front{position:absolute;left:0;right:0;bottom:0;height:64px;background:linear-gradient(#80593f,#6F4D38 60%,#61432f);border-radius:5px;box-shadow:inset 0 2px 0 rgba(255,255,255,.14),inset 0 -2px 0 rgba(0,0,0,.15),0 12px 20px -12px rgba(0,0,0,.55);z-index:40;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px}
-.dw-label{border:2px solid #D5B893;background:#F7EEDD;border-radius:2px;padding:2px 10px;font-family:var(--mono);font-size:10px;letter-spacing:.06em;color:#6F4D38;white-space:nowrap}
-.dw-pull{width:48px;height:12px;border:3px solid #D5B893;border-top:0;border-radius:0 0 26px 26px;display:block}
+.dw-front{position:absolute;left:0;right:0;bottom:0;height:64px;background:linear-gradient(var(--wood1),var(--wood2) 60%,var(--wood3));border-radius:5px;box-shadow:inset 0 2px 0 rgba(255,255,255,.14),inset 0 -2px 0 rgba(0,0,0,.15),0 12px 20px -12px rgba(0,0,0,.55);z-index:40;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px}
+.dw-label{border:2px solid var(--brass);background:var(--label-bg);border-radius:2px;padding:2px 10px;font-family:var(--mono);font-size:10px;letter-spacing:.06em;color:var(--label-ink);white-space:nowrap}
+.dw-pull{width:48px;height:12px;border:3px solid var(--brass);border-top:0;border-radius:0 0 26px 26px;display:block}
 @media (max-width:640px){.drawer{margin:4px auto 0;transform:scale(.9);transform-origin:bottom center}}
 .stats{display:flex;gap:18px;font-family:var(--mono);font-size:12px;color:var(--muted)}
 .stats b{font-weight:500;color:var(--ink);font-size:15px;font-variant-numeric:tabular-nums}
@@ -166,8 +245,8 @@ button.tag:hover{color:var(--ink);border-color:var(--ink)}
 .timer-rule{height:3px;background:var(--red-soft)}
 .timer-rule span{display:block;height:100%;background:var(--k,var(--red));transform-origin:left center;transform:scaleX(1);transition:transform .3s linear}
 .ruled{--lh:32px;padding:8px 22px 6px;background-image:repeating-linear-gradient(to bottom,transparent 0,transparent calc(var(--lh) - 1px),var(--rule) calc(var(--lh) - 1px),var(--rule) var(--lh));background-position:0 8px;background-origin:padding-box}
-.ruled textarea{display:block;width:100%;min-height:calc(var(--lh) * 5);border:0;background:transparent;resize:none;font:inherit;font-size:19px;line-height:var(--lh);color:var(--ink);padding:0;overflow:hidden}
-.ruled textarea:focus{outline:none}
+.ruled .rt-ed,.ruled textarea{display:block;width:100%;min-height:calc(var(--lh) * 5);border:0;background:transparent;resize:none;font:inherit;font-size:19px;line-height:var(--lh);color:var(--ink);padding:0;overflow:hidden}
+.ruled .rt-ed:focus,.ruled textarea:focus{outline:none}
 .ruled textarea::placeholder{color:var(--muted);opacity:.8;font-style:italic}
 .r-controls{display:flex;flex-wrap:wrap;align-items:center;gap:10px;padding:12px 22px 16px;border-top:1px solid var(--line)}
 .r-time{font-family:var(--mono);font-variant-numeric:tabular-nums;font-size:22px;margin-right:auto;min-width:4ch}
@@ -193,6 +272,83 @@ input[type=text],input[type=search],textarea,select{font:inherit;font-size:17px;
 input:focus,textarea:focus,select:focus{outline:2px solid var(--red);outline-offset:-1px;border-color:transparent}
 textarea{resize:vertical;line-height:1.5;min-height:96px}
 #c-text{font-size:20px;min-height:170px;line-height:1.45}
+
+/* ---------- rich text ---------- */
+.rt{display:grid;gap:6px}
+.rt-ed{font:inherit;font-size:17px;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:3px;padding:10px 12px;width:100%;min-height:96px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere;cursor:text;-webkit-user-select:text;user-select:text}
+.rt-ed:focus{outline:2px solid var(--red);outline-offset:-1px;border-color:transparent}
+.rt-ed:empty::before{content:attr(data-ph);color:var(--muted);opacity:.8;font-style:italic;pointer-events:none}
+.ruled{background-image:none!important;padding-top:10px}
+.ruled .rt-ed{border:0;border-radius:0;padding:0;font-size:19px;min-height:calc(var(--lh) * 5);background:repeating-linear-gradient(to bottom,transparent 0,transparent calc(var(--lh) - 1px),var(--rule) calc(var(--lh) - 1px),var(--rule) var(--lh));background-attachment:local}
+.rt-bar{display:none;flex-wrap:wrap;align-items:center;gap:4px}
+.rt:focus-within .rt-bar{display:flex}
+.rt-bar button,.rt-bar select{font-family:var(--mono);font-size:12px;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:3px;min-height:32px;min-width:32px;padding:3px 8px;cursor:pointer}
+.rt-bar select{width:auto;padding:3px 6px}
+.rt-bar button:hover,.rt-bar select:hover{border-color:var(--muted)}
+.rt-bar .ink{width:24px;min-width:24px;height:24px;min-height:24px;border-radius:50%;padding:0;border:2px solid var(--card);box-shadow:0 0 0 1px var(--line);background:var(--inkc)}
+.rt-bar .ink-hl{background:var(--hl);border-radius:4px;width:30px;font-family:var(--display);font-style:italic;font-size:13px}
+.rt-sep{width:1px;height:20px;background:var(--line);margin:0 3px}
+.ruled .rt-bar{padding:6px 0 4px}
+/* live editing: the editor's own markup, mapped to the same look as saved cards */
+.rt-ed font[face="cpf-serif"],.rt-ed [style*="cpf-serif"]{font-family:var(--display)!important}
+.rt-ed font[face="cpf-sans"],.rt-ed [style*="cpf-sans"]{font-family:var(--sans)!important}
+.rt-ed font[face="cpf-mono"],.rt-ed [style*="cpf-mono"]{font-family:var(--mono)!important;font-size:.9em}
+.rt-ed font[face="cpf-hand"],.rt-ed [style*="cpf-hand"]{font-family:var(--hand)!important;font-size:1.15em}
+.rt-ed font[size="1"],.rt-ed font[size="2"]{font-size:.82em}
+.rt-ed font[size="3"]{font-size:1em}
+.rt-ed font[size="4"],.rt-ed font[size="5"]{font-size:1.3em}
+.rt-ed font[size="6"],.rt-ed font[size="7"]{font-size:1.65em;line-height:1.2}
+.rt-ed font[color="#010101"],.rt-ed [style*="rgb(1, 1, 1)"]{color:var(--red)!important}
+.rt-ed font[color="#020202"],.rt-ed [style*="rgb(2, 2, 2)"]{color:var(--quote)!important}
+.rt-ed font[color="#030303"],.rt-ed [style*="rgb(3, 3, 3)"]{color:var(--thought)!important}
+.rt-ed font[color="#040404"],.rt-ed [style*="rgb(4, 4, 4)"]{color:var(--takeaway)!important}
+.rt-ed [style*="rgb(10, 11, 12)"]{background-color:var(--hl)!important}
+/* saved formatting */
+.f-serif{font-family:var(--display)}
+.f-sans{font-family:var(--sans)}
+.f-mono{font-family:var(--mono);font-size:.9em}
+.f-hand{font-family:var(--hand);font-size:1.15em}
+.s-sm{font-size:.82em}
+.s-lg{font-size:1.3em}
+.s-xl{font-size:1.65em;line-height:1.2}
+.c-1{color:var(--red)} .c-2{color:var(--quote)} .c-3{color:var(--thought)} .c-4{color:var(--takeaway)}
+.hl{background:var(--hl);border-radius:2px;padding:0 .08em;-webkit-box-decoration-break:clone;box-decoration-break:clone}
+
+/* card colour swatches */
+.ncs label{background:var(--c);border:3px solid var(--cb);width:34px;height:34px}
+.ncs input:checked + label{box-shadow:0 0 0 2px var(--card),0 0 0 4px var(--ink)}
+.ncs .sw-auto{background:linear-gradient(135deg,var(--quote-tint) 0 33%,var(--thought-tint) 33% 66%,var(--takeaway-tint) 66%);border-color:var(--line)}
+
+/* settings: palettes */
+.pal-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.pal{display:grid;gap:8px;justify-items:start;text-align:left;font:inherit;font-size:15px;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:6px;padding:10px;cursor:pointer}
+.pal[aria-pressed="true"]{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+.pal-sw{display:flex;width:100%;height:22px;border-radius:4px;overflow:hidden;box-shadow:inset 0 0 0 1px rgba(0,0,0,.08)}
+.pal-sw i{flex:1;display:block}
+.switch{display:flex;align-items:center;gap:10px;cursor:pointer;font-size:16px}
+.switch input{width:18px;height:18px;accent-color:var(--ink)}
+
+/* quick note */
+body.quick .mast-right,body.quick #banner{display:none}
+body.quick .mast{padding-bottom:10px}
+body.quick main{padding-top:16px}
+.q-card{padding:18px;display:grid;gap:14px}
+.q-card #q-text{min-height:120px;font-size:19px}
+.q-status{font-family:var(--mono);font-size:12px;color:var(--thought)}
+
+/* ---------- texture: paper grain and gentle depth ---------- */
+.tex body{background-image:var(--grain)}
+.tex .card,.tex .lcard,.tex .link-row,.tex .modal-box,.tex .gate-card,.tex .spine,.tex .pick,.tex .pal{background-image:linear-gradient(180deg,var(--hi),transparent 38%),var(--grain)}
+.tex .card,.tex .lcard{box-shadow:inset 0 1px 0 var(--hi),0 1px 1px var(--lo),0 3px 6px -3px var(--lo),0 16px 30px -20px rgba(0,0,0,.35)}
+.tex .link-row,.tex .spine,.tex .pick{box-shadow:inset 0 1px 0 var(--hi),0 1px 2px var(--lo)}
+.tex .f-body,.tex .fd-head{background-image:linear-gradient(180deg,rgba(255,255,255,.28),rgba(255,255,255,0) 45%),var(--grain);box-shadow:inset 0 1px 0 rgba(255,255,255,.45),0 2px 4px -2px rgba(0,0,0,.12),0 16px 28px -20px rgba(0,0,0,.4)}
+.tex .f-tab,.tex .fd-head::before{background-image:linear-gradient(180deg,rgba(255,255,255,.25),rgba(255,255,255,0))}
+.tex .btn.primary,.tex .btn.accent{background-image:linear-gradient(180deg,rgba(255,255,255,.16),rgba(255,255,255,0) 60%);box-shadow:inset 0 1px 0 rgba(255,255,255,.22),0 1px 2px rgba(0,0,0,.18),0 4px 10px -6px rgba(0,0,0,.35)}
+.tex .btn:not(.ghost){box-shadow:inset 0 1px 0 var(--hi),0 1px 2px var(--lo)}
+.tex .seg label,.tex .chip,.tex .tag,.tex .rt-bar button,.tex .rt-bar select{box-shadow:inset 0 1px 0 var(--hi),0 1px 1px var(--lo)}
+.tex .dw-card{background-image:linear-gradient(180deg,rgba(255,255,255,.4),transparent 50%)}
+.btn:active,.seg label:active,.chip:active{transform:translateY(1px)}
+.tex .rt-ed:not(.ruled .rt-ed),.tex input[type=text],.tex input[type=search],.tex input[type=email],.tex input[type=password],.tex textarea,.tex select{box-shadow:inset 0 1px 2px var(--lo)}
 .hint{font-family:var(--mono);font-size:11.5px;color:var(--muted);line-height:1.5}
 .hint.ok{color:var(--red)}
 .err{font-family:var(--mono);font-size:12px;color:var(--red)}
@@ -259,7 +415,7 @@ textarea{resize:vertical;line-height:1.5;min-height:96px}
 .chip{font-family:var(--mono);font-size:12px;padding:6px 11px;border-radius:20px;border:1px solid var(--line);background:var(--card);color:var(--muted);cursor:pointer;display:inline-flex;gap:7px;align-items:center;line-height:1.3}
 .chip:hover{color:var(--ink);border-color:var(--muted)}
 span.chip{cursor:default}
-.chip[aria-pressed="true"]{background:var(--fcx);color:#25344F;border-color:transparent}
+.chip[aria-pressed="true"]{background:var(--fcx);color:var(--folder-ink);border-color:transparent}
 .sw-dot{width:9px;height:9px;border-radius:2px;background:var(--fcx,var(--line));flex:0 0 auto}
 .chip .x{border:0;background:transparent;color:inherit;cursor:pointer;font-size:15px;padding:0 0 0 2px;line-height:1;min-height:0}
 .chip .x:hover{color:var(--red)}
@@ -271,7 +427,7 @@ span.chip{cursor:default}
 
 /* folders: manila folders with index cards peeking out */
 .fgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:30px 22px;margin-top:26px;align-items:start}
-.ftile{position:relative;display:block;text-align:left;font:inherit;color:#25344F;background:transparent;border:0;padding:34px 0 0;cursor:pointer;width:100%}
+.ftile{position:relative;display:block;text-align:left;font:inherit;color:var(--folder-ink);background:transparent;border:0;padding:34px 0 0;cursor:pointer;width:100%}
 .f-tab{position:absolute;left:0;top:18px;width:44%;height:24px;background:var(--fc);border-radius:7px 12px 0 0;filter:brightness(.93)}
 .f-peek{position:absolute;left:16px;right:16px;top:2px;height:46px;display:block}
 .pk{position:absolute;top:4px;width:56%;height:44px;background:var(--dwc);border:1px solid rgba(37,52,79,.2);border-radius:2px;transition:transform .25s ease;display:block}
@@ -285,8 +441,8 @@ span.chip{cursor:default}
 .f-body{position:relative;display:grid;gap:8px;background:var(--fc);border-radius:0 7px 7px 7px;padding:18px 18px 16px;min-height:150px;box-shadow:var(--shadow);align-content:start}
 .f-name{font-style:italic;font-size:22px;line-height:1.2;font-weight:500}
 .f-thesis{font-size:15.5px;line-height:1.45;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;opacity:.9}
-.f-count{font-family:var(--mono);font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#4a5a73;margin-top:auto}
-.fd-head{background:var(--fc);color:#25344F;border-radius:0 7px 7px 7px;padding:22px 24px;position:relative;margin-top:40px;box-shadow:var(--shadow)}
+.f-count{font-family:var(--mono);font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--folder-ink);opacity:.7;margin-top:auto}
+.fd-head{background:var(--fc);color:var(--folder-ink);border-radius:0 7px 7px 7px;padding:22px 24px;position:relative;margin-top:40px;box-shadow:var(--shadow)}
 .fd-head::before{content:"";position:absolute;left:0;top:-22px;width:min(200px,45%);height:23px;background:var(--fc);border-radius:7px 12px 0 0;filter:brightness(.93)}
 .fd-thesis{font-size:21px;font-style:italic;line-height:1.4;border-left:3px solid rgba(37,52,79,.45);padding-left:14px;margin-top:12px;white-space:pre-wrap}
 .fd-list{list-style:none;padding:0;margin:0;display:grid;gap:10px}
@@ -319,10 +475,13 @@ input[type=email],input[type=password]{font:inherit;font-size:17px;color:var(--i
   .n-text{font-size:20px}
   h2{font-size:26px}
 }
+.nc-c1{--k:var(--n1);--kt:var(--n1t)} .nc-c2{--k:var(--n2);--kt:var(--n2t)} .nc-c3{--k:var(--n3);--kt:var(--n3t)}
+.nc-c4{--k:var(--n4);--kt:var(--n4t)} .nc-c5{--k:var(--n5);--kt:var(--n5t)} .nc-c6{--k:var(--n6);--kt:var(--n6t)}
 @media (prefers-reduced-motion: reduce){
   *,*::before,*::after{transition:none !important;animation:none !important}
 }
 </style>
+<script>try{var p=localStorage.getItem("cp.palette");if(p&&p!=="classic")document.documentElement.setAttribute("data-palette",p);if(localStorage.getItem("cp.texture")!=="off")document.documentElement.classList.add("tex")}catch(e){document.documentElement.classList.add("tex")}</script>
 </head>
 <body>
 <header class="mast">
@@ -348,7 +507,7 @@ input[type=email],input[type=password]{font:inherit;font-size:17px;color:var(--i
     <a href="#library" data-tab="library">Library</a>
     <a href="#folders" data-tab="folders">Folders</a>
   </nav>
-  <button class="btn small ghost" type="button" id="acct-btn" aria-label="Account and backups">Account</button>
+  <button class="btn small ghost" type="button" id="acct-btn" aria-label="Settings">Settings</button>
   </div>
 </header>
 <div class="banner" id="banner" hidden></div>
@@ -373,7 +532,6 @@ input[type=email],input[type=password]{font:inherit;font-size:17px;color:var(--i
     <p class="loading" id="r-loading">Fetching today’s card…</p>
     <div class="card empty" id="r-empty" hidden>
       <h3>Your card box is empty</h3>
-      <p>File a quote from what you’re reading, a line from a podcast, or a thought you had on a walk. Each day, Reflect draws one card at random and gives you five minutes to think it through.</p>
       <div class="row">
         <a class="btn primary" href="#capture">File your first card</a>
         <button class="btn" type="button" data-act="examples">Add 3 example cards</button>
@@ -385,7 +543,7 @@ input[type=email],input[type=password]{font:inherit;font-size:17px;color:var(--i
         <div class="timer-rule" aria-hidden="true"><span id="r-bar"></span></div>
         <div class="ruled">
           <label for="r-text" class="label" style="position:absolute;left:-9999px">Your reflection</label>
-          <textarea id="r-text" rows="5" placeholder="Where does this take you? Agree, push back, connect it to something in your week…"></textarea>
+          <textarea id="r-text" rows="5" placeholder="Where does this take you?"></textarea>
         </div>
         <div class="r-controls">
           <span class="r-time" id="r-time" aria-live="off">5:00</span>
@@ -426,13 +584,25 @@ input[type=email],input[type=password]{font:inherit;font-size:17px;color:var(--i
       <div class="field">
         <label for="c-text" id="c-text-label">The quote</label>
         <textarea id="c-text" placeholder="Paste or type it here"></textarea>
-        <p class="hint" id="c-parsed">Tip: in Apple Books, select a passage, tap Share, then Copy, and paste it here. The title and author fill in for you.</p>
+        <p class="hint ok" id="c-parsed" hidden></p>
         <p class="err" id="c-err" hidden></p>
       </div>
       <div class="field">
-        <label for="c-take">Your take <span style="text-transform:none;letter-spacing:0">(optional)</span></label>
+        <label for="c-take">Your take</label>
         <textarea id="c-take" placeholder="Why did this stand out?"></textarea>
       </div>
+      <fieldset class="field">
+        <legend class="fs-legend" style="margin-bottom:7px">Card colour</legend>
+        <div class="row" style="gap:10px" id="c-colors">
+          <span class="sw ncs"><input type="radio" name="ncol" id="nc-auto" value="auto" checked><label for="nc-auto" class="sw-auto"><span style="position:absolute;left:-9999px">Match the type</span></label></span>
+          <span class="sw ncs"><input type="radio" name="ncol" id="nc-c1" value="c1"><label for="nc-c1" style="--c:var(--n1t);--cb:var(--n1)"><span style="position:absolute;left:-9999px">Colour 1</span></label></span>
+          <span class="sw ncs"><input type="radio" name="ncol" id="nc-c2" value="c2"><label for="nc-c2" style="--c:var(--n2t);--cb:var(--n2)"><span style="position:absolute;left:-9999px">Colour 2</span></label></span>
+          <span class="sw ncs"><input type="radio" name="ncol" id="nc-c3" value="c3"><label for="nc-c3" style="--c:var(--n3t);--cb:var(--n3)"><span style="position:absolute;left:-9999px">Colour 3</span></label></span>
+          <span class="sw ncs"><input type="radio" name="ncol" id="nc-c4" value="c4"><label for="nc-c4" style="--c:var(--n4t);--cb:var(--n4)"><span style="position:absolute;left:-9999px">Colour 4</span></label></span>
+          <span class="sw ncs"><input type="radio" name="ncol" id="nc-c5" value="c5"><label for="nc-c5" style="--c:var(--n5t);--cb:var(--n5)"><span style="position:absolute;left:-9999px">Colour 5</span></label></span>
+          <span class="sw ncs"><input type="radio" name="ncol" id="nc-c6" value="c6"><label for="nc-c6" style="--c:var(--n6t);--cb:var(--n6)"><span style="position:absolute;left:-9999px">Colour 6</span></label></span>
+        </div>
+      </fieldset>
       <fieldset class="field">
         <legend class="fs-legend" style="margin-bottom:7px">Source</legend>
         <div class="seg" id="c-src-seg">
@@ -451,12 +621,12 @@ input[type=email],input[type=password]{font:inherit;font-size:17px;color:var(--i
         <datalist id="titles"></datalist>
       </fieldset>
       <div class="field">
-        <label for="c-tags">Tags <span style="text-transform:none;letter-spacing:0">(comma separated)</span></label>
+        <label for="c-tags">Tags</label>
         <input type="text" id="c-tags" placeholder="habits, stoicism, work" autocomplete="off">
         <div class="tags" id="c-tag-suggest"></div>
       </div>
       <div class="field" id="c-folders-field">
-        <span class="fs-legend" id="c-folders-label">Folders <span style="text-transform:none;letter-spacing:0">(optional, pick any)</span></span>
+        <span class="fs-legend" id="c-folders-label">Folders</span>
         <div class="row" style="gap:6px" id="c-folders" role="group" aria-labelledby="c-folders-label"></div>
       </div>
       <div class="spread">
@@ -517,8 +687,7 @@ input[type=email],input[type=password]{font:inherit;font-size:17px;color:var(--i
       <div><p class="label">Ideas and theses</p><h2 id="f-h">Folders</h2></div>
       <button class="btn primary" type="button" data-newfolder="1">New folder</button>
     </div>
-    <p class="hint" style="margin-top:10px;max-width:64ch">Gather cards around an idea you’re working out. A card can sit in any number of folders, and adding it to one never takes it out of your library or other folders.</p>
-    <div class="fgrid" id="f-grid"></div>
+        <div class="fgrid" id="f-grid"></div>
   </section>
 
   <!-- FOLDER -->
@@ -542,6 +711,24 @@ input[type=email],input[type=password]{font:inherit;font-size:17px;color:var(--i
     </div>
   </section>
 
+  <!-- QUICK NOTE -->
+  <section class="view narrow" id="view-quick" aria-labelledby="q-h">
+    <p class="label" id="q-h" style="margin-bottom:10px">Quick note</p>
+    <div class="card q-card">
+      <div class="seg" id="q-kinds">
+        <input type="radio" name="qkind" id="qk-thought" value="thought" checked><label for="qk-thought">Thought</label>
+        <input type="radio" name="qkind" id="qk-quote" value="quote"><label for="qk-quote">Quote</label>
+        <input type="radio" name="qkind" id="qk-takeaway" value="takeaway"><label for="qk-takeaway">Takeaway</label>
+      </div>
+      <textarea id="q-text" placeholder="What’s on your mind?"></textarea>
+      <div class="spread" style="align-items:center">
+        <span class="q-status" id="q-status" aria-live="polite"></span>
+        <div class="row"><a class="btn ghost" href="#capture">Full card</a><button class="btn accent" type="button" id="q-save">Save</button></div>
+      </div>
+    </div>
+    <div class="links" id="q-recent" style="margin-top:18px"></div>
+  </section>
+
   <!-- NOTE -->
   <section class="view narrow" id="view-note" aria-label="Card">
     <div class="row" style="margin-bottom:14px;justify-content:space-between">
@@ -559,7 +746,7 @@ input[type=email],input[type=password]{font:inherit;font-size:17px;color:var(--i
       <div class="section-title"><h3>Add to it</h3></div>
       <div class="addbox">
         <label for="n-expand" style="position:absolute;left:-9999px">Add a thought to this card</label>
-        <textarea id="n-expand" placeholder="A new thought, an example, a disagreement…"></textarea>
+        <textarea id="n-expand" placeholder="Add a thought"></textarea>
         <div class="row"><button class="btn primary" type="button" id="n-expand-save">Add to card</button></div>
       </div>
       <div class="section-title"><h3>Tags and folders</h3><button class="btn small" type="button" id="n-folder-add">Add to folder</button></div>
@@ -568,8 +755,7 @@ input[type=email],input[type=password]{font:inherit;font-size:17px;color:var(--i
         <div class="row" style="gap:6px" id="n-tags"></div>
         <div class="row" style="gap:8px"><input type="text" id="n-tag-in" list="taglist" placeholder="Add a tag" aria-label="Add a tag" style="max-width:260px" autocomplete="off"><button class="btn small" type="button" id="n-tag-add">Add tag</button></div>
         <datalist id="taglist"></datalist>
-        <p class="hint">A card can sit in as many folders as you like. Every folder points to this same card, so an edit shows up everywhere. Want a separate version to rework? Use Duplicate.</p>
-      </div>
+              </div>
       <div class="section-title"><h3>Connections</h3>
         <div class="row">
           <button class="btn small" type="button" id="n-link">Connect a card</button>
@@ -606,10 +792,10 @@ input[type=email],input[type=password]{font:inherit;font-size:17px;color:var(--i
       <path d="M36 34.5 L 35.6 30.5 M 39.5 31 L 41.5 31.6" stroke="var(--logo-card)" stroke-width=".9" fill="none" stroke-linecap="round"/>
     </svg><span><span class="wm">Commonplace</span><span class="wm-sub mono">Your commonplace book</span></span></div>
     <div id="gate-auth" class="stack" style="gap:16px">
-      <p id="gate-sub">Sign in to your card box. Your cards stay in sync across your iPad, iPhone and Mac, and work offline too.</p>
+      <p id="gate-sub" hidden></p>
       <form id="gate-form" class="stack" style="gap:14px" novalidate>
-        <div class="field"><label for="g-email">Email</label><input type="email" id="g-email" autocomplete="email" autocapitalize="off" spellcheck="false"></div>
-        <div class="field"><label for="g-pass">Password</label><input type="password" id="g-pass" autocomplete="current-password"></div>
+        <div class="field"><label for="g-email">Email</label><input type="email" id="g-email" name="email" autocomplete="username" autocapitalize="off" spellcheck="false" inputmode="email"></div>
+        <div class="field"><label for="g-pass">Password</label><div class="row" style="gap:6px;flex-wrap:nowrap"><input type="password" id="g-pass" name="password" autocomplete="current-password"><button class="btn small ghost" type="button" id="g-show" aria-pressed="false">Show</button></div></div>
         <p class="err" id="g-err" hidden></p>
         <button class="btn accent" type="submit" id="g-submit" style="justify-content:center">Sign in</button>
       </form>
@@ -624,6 +810,28 @@ input[type=email],input[type=password]{font:inherit;font-size:17px;color:var(--i
       <p class="err" id="gate-setup-err" hidden></p>
     </div>
     <p class="hint" id="gate-loading">Opening your card box…</p>
+  </div>
+</div>
+<div class="gate" id="lock" hidden>
+  <div class="card gate-card" style="text-align:left">
+    <div class="gate-brand"><svg class="logo" viewBox="0 0 48 48" aria-hidden="true">
+      <rect x="12" y="6" width="30" height="21" rx="2.5" transform="rotate(9 27 16.5)" fill="var(--logo-back)"/>
+      <rect x="5" y="14" width="31" height="22" rx="2.5" fill="var(--logo-card)" stroke="var(--ink)" stroke-width="1.6"/>
+      <line x1="5.8" y1="20.5" x2="35.2" y2="20.5" stroke="var(--red)" stroke-width="1.8"/>
+      <line x1="10" y1="26" x2="31" y2="26" stroke="var(--muted)" stroke-width="1.1" stroke-linecap="round" opacity=".55"/>
+      <line x1="10" y1="30.5" x2="25" y2="30.5" stroke="var(--muted)" stroke-width="1.1" stroke-linecap="round" opacity=".55"/>
+      <circle cx="10" cy="17.3" r="1.3" fill="var(--red)"/>
+      <path d="M29 42 C 29.5 32, 37 25.5, 46.5 24.5 C 46.5 34, 39 42.5, 29 42 Z" fill="var(--logo-leaf)"/>
+      <path d="M30.5 40.5 C 35 35.5, 39.5 30.5, 45 26" stroke="var(--logo-card)" stroke-width="1.1" fill="none" stroke-linecap="round"/>
+      <path d="M36 34.5 L 35.6 30.5 M 39.5 31 L 41.5 31.6" stroke="var(--logo-card)" stroke-width=".9" fill="none" stroke-linecap="round"/>
+    </svg><span><span class="wm">Commonplace</span><span class="wm-sub mono">Locked</span></span></div>
+        <button class="btn accent" type="button" id="lock-go" style="justify-content:center;min-height:52px;font-size:13px">Unlock</button>
+    <p class="err" id="lock-err" hidden></p>
+    <button class="btn ghost" type="button" id="lock-pw-toggle" style="padding-left:0;justify-self:start">Use password instead</button>
+    <form id="lock-pw" class="stack" style="gap:12px" hidden novalidate>
+      <div class="field"><label for="lock-pass">Password for <span id="lock-email"></span></label><input type="password" id="lock-pass" autocomplete="current-password"></div>
+      <button class="btn" type="submit" id="lock-pw-go" style="justify-content:center">Unlock with password</button>
+    </form>
   </div>
 </div>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
