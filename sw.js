@@ -1,6 +1,6 @@
 // Commonplace offline support. Bump VERSION whenever you upload new app files.
-const VERSION = "commonplace-v1.5.1";
-const SHELL = ["./", "./index.html", "./app.js", "./firebase-config.js", "./manifest.webmanifest", "./favicon.ico", "./favicon-32.png", "./favicon.png", "./icons/logo.png",
+const VERSION = "commonplace-v1.5.2";
+const SHELL = ["./", "./index.html", "./app.js", "./firebase-config.js", "./manifest.webmanifest", "./favicon.ico", "./favicon-32.png", "./favicon.png", "./favicon.svg", "./icons/tab-icon.png", "./icons/logo.png",
   "./icons/apple-touch-icon.png", "./icons/icon-192.png", "./icons/icon-512.png", "./vendor/jspdf.umd.min.js"];
 const FONT_HOSTS = ["fonts.googleapis.com", "fonts.gstatic.com"];
 
