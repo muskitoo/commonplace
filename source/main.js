@@ -2,7 +2,7 @@ import { initializeApp } from "firebase/app";
 import { initializeAuth, indexedDBLocalPersistence, browserLocalPersistence, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, sendPasswordResetEmail, signOut } from "firebase/auth";
 import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, doc, onSnapshot, setDoc, deleteDoc, writeBatch } from "firebase/firestore";
 
-const APP_VERSION = "1.3.3";
+const APP_VERSION = "1.5.1";
 (function(){
 "use strict";
 const $ = (s, r=document) => r.querySelector(s);
@@ -10,6 +10,7 @@ const $$ = (s, r=document) => [...r.querySelectorAll(s)];
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const clone = o => JSON.parse(JSON.stringify(o));
 const uniq = a => [...new Set(a)];
+const PALETTES = ["french", "butter", "pinkblue", "mono", "evening"];
 
 /* ---------- rich text ----------
    Editors are contenteditable boxes. While editing, the browser's own markup (<font>, styled spans) is shown
@@ -195,7 +196,7 @@ const chains = {};
 function queue(key, fn){ const p = (chains[key] || Promise.resolve()).then(fn, fn); chains[key] = p.catch(()=>{}); return p; }
 function lsGet(k){ try{ return localStorage.getItem(k); }catch(e){ return null; } }
 function lsSet(k,v){ try{ localStorage.setItem(k,v); }catch(e){} }
-function normMeta(m){ return {reflectedDates: Array.isArray(m?.reflectedDates)? m.reflectedDates.filter(x=>typeof x==="string") : [], todayPick: m?.todayPick && typeof m.todayPick.id==="string" ? {date:String(m.todayPick.date), id:m.todayPick.id} : null, prefs: m?.prefs && typeof m.prefs === "object" ? {palette: ["classic","bloom","mono"].includes(m.prefs.palette) ? m.prefs.palette : "classic", texture: m.prefs.texture !== false} : null}; }
+function normMeta(m){ return {reflectedDates: Array.isArray(m?.reflectedDates)? m.reflectedDates.filter(x=>typeof x==="string") : [], todayPick: m?.todayPick && typeof m.todayPick.id==="string" ? {date:String(m.todayPick.date), id:m.todayPick.id} : null, prefs: m?.prefs && typeof m.prefs === "object" ? {palette: PALETTES.includes(m.prefs.palette) ? m.prefs.palette : "french", texture: m.prefs.texture !== false} : null}; }
 function normNote(v, id){
   return {
     id, num: Number(v.num)||0, kind: KINDS[v.kind]? v.kind : "thought",
@@ -374,17 +375,26 @@ function setPick(id){
 }
 
 /* ---------- rendering pieces ---------- */
+function takesOf(n){
+  const list = [];
+  if(n.take) list.push({at:n.createdAt, text:n.take, html:n.takeHtml, label:"First take", first:true});
+  (n.expansions||[]).slice().sort((a,b) => a.at - b.at).forEach(e => list.push({at:e.at, text:e.text, html:e.html, label: e.via === "reflect" ? "Reflection" : "Take"}));
+  return list;
+}
+function timelineHtml(n, open){
+  const t = takesOf(n);
+  if(!t.length) return "";
+  return `<ol class="tl${open ? " open" : ""}">${t.map(x => `<li class="tl-item${x.first ? " first" : ""}"><span class="tl-dot"></span><p class="tl-when"><b>${esc(fmtDate(x.at))}</b> · ${x.label}</p><div class="tl-text">${richOf(x.text, x.html)}</div></li>`).join("")}</ol>`;
+}
 function cardFace(n, opts={}){
   const tags = (n.tags||[]).length ? `<div class="tags">${n.tags.map(t => `<button type="button" class="tag" data-tag="${esc(t)}">#${esc(t)}</button>`).join("")}</div>` : "";
   const src = srcLine(n, true);
-  const exps = (n.expansions||[]);
-  const marg = opts.marg && exps.length ? `<div class="marg"><p class="label">Added since</p>${exps.map(e => `<div class="marg-item"><span class="when">${esc(fmtShort(e.at))}${e.via==="reflect"?" · reflect":""}</span><span class="what">${richOf(e.text, e.html)}</span></div>`).join("")}</div>` : "";
+  const marg = opts.marg ? timelineHtml(n, false) : "";
   return `<div class="card-head"><span class="mono"><span class="kdot"></span><span class="no">${numStr(n)}</span> · ${esc(KINDS[n.kind])}${n.example?" · example":""}${n.copyOf?" · copy of No. "+String(n.copyOf).padStart(4,"0"):""}</span><span class="mono">Filed ${esc(fmtDate(n.createdAt))}</span></div>
     <div class="redrule"></div>
     <div class="card-body">
       <p class="n-text ${n.kind==="quote"?"quote":""}">${richOf(n.text, n.html)}</p>
       ${src ? `<p class="n-src">${src}</p>` : ""}
-      ${n.take ? `<div class="n-take"><p class="label" style="margin-bottom:4px">My take</p><p style="white-space:pre-wrap">${richOf(n.take, n.takeHtml)}</p></div>` : ""}
       ${tags}
       ${opts.folders ? folderLine(n) : ""}
       ${marg}
@@ -680,7 +690,7 @@ function renderLibrary(){
   if(!arr.length){ grid.innerHTML = `<p class="hint" style="grid-column:1/-1">No cards match. <button class="btn small ghost" type="button" data-act="clearfilters">Clear filters</button></p>`; return; }
   grid.innerHTML = arr.map(n => {
     const meta = [];
-    if(n.expansions.length) meta.push(`<span class="hot">+${n.expansions.length} added</span>`);
+    const nt = takesOf(n).length; if(nt) meta.push(`<span class="hot">${nt} ${nt === 1 ? "take" : "takes"}</span>`);
     if(n.links.length) meta.push(`<span>${n.links.length} connected</span>`);
     const nf = foldersOf(n.id).length; if(nf) meta.push(`<span>in ${nf} ${nf===1?"folder":"folders"}</span>`);
     n.tags.slice(0,3).forEach(t => meta.push(`<span>#${esc(t)}</span>`));
@@ -701,7 +711,10 @@ function renderNote(){
   $("#n-rest").hidden = !n;
   $$("#n-reflect, #n-edit, #n-dup, #n-delete").forEach(b => b.hidden = !n);
   if(!n){ $("#n-card").innerHTML = state.ready ? "" : `<p class="loading">Finding the card…</p>`; return; }
-  $("#n-card").innerHTML = `<article class="card ${kcls(n)}">${cardFace(n, {marg:true})}</article>`;
+  $("#n-card").innerHTML = `<article class="card ${kcls(n)}">${cardFace(n, {marg:false})}</article>`;
+  const tl = takesOf(n);
+  $("#n-tl").innerHTML = tl.map(x => `<li class="tl-item${x.first ? " first" : ""}"><span class="tl-dot"></span><div class="tl-body"><p class="tl-when"><b>${esc(fmtDate(x.at))}</b> · ${x.label}</p><div class="tl-text">${richOf(x.text, x.html)}</div></div></li>`).join("");
+  $("#n-tl-wrap").className = "tl-wrap " + kcls(n);
   $("#n-tags").innerHTML = n.tags.length ? n.tags.map(t => `<span class="chip">#${esc(t)}<button type="button" class="x" data-rmtag="${esc(t)}" aria-label="Remove tag ${esc(t)}">×</button></span>`).join("") : "";
   $("#taglist").innerHTML = allTags().filter(([t]) => !n.tags.includes(t)).map(([t]) => `<option value="${esc(t)}"></option>`).join("");
   const nfs = foldersOf(n.id);
@@ -814,8 +827,7 @@ function toMarkdown(){
     out += "\n## " + numStr(n) + " · " + KINDS[n.kind] + "\n\n";
     out += (n.kind === "quote" ? n.text.split("\n").map(l => "> " + l).join("\n") : n.text) + "\n";
     const s = srcLine(n); if(s) out += "\n*" + s + "*\n";
-    if(n.take) out += "\n**My take:** " + n.take + "\n";
-    if(n.expansions.length) out += "\n**Added since:**\n" + n.expansions.map(e => "- " + dkey(e.at) + ": " + e.text.replace(/\n/g, " ")).join("\n") + "\n";
+    { const t = takesOf(n); if(t.length) out += "\n**Takes:**\n" + t.map(x => "- " + dkey(x.at) + " (" + x.label.toLowerCase() + "): " + x.text.replace(/\n/g, " ")).join("\n") + "\n"; }
     const l = n.links.map(get).filter(Boolean); if(l.length) out += "\n**Connected to:** " + l.map(numStr).join(", ") + "\n";
     if(n.tags.length) out += "\n" + n.tags.map(t => "#" + t.replace(/\s+/g,"-")).join(" ") + "\n";
   });
@@ -853,7 +865,7 @@ let toastT = null;
 function toast(msg){ const t = $("#toast"); t.textContent = msg; t.hidden = false; clearTimeout(toastT); toastT = setTimeout(() => { t.hidden = true; }, 3200); }
 
 /* ---------- textarea autosize ---------- */
-function autosize(ta){ if(!ta || ta.tagName !== "TEXTAREA") return; ta.style.height = "auto"; ta.style.height = Math.max(ta.scrollHeight, 28*5) + "px"; }
+function autosize(ta){ if(!ta || ta.tagName !== "TEXTAREA") return; ta.style.height = "auto"; ta.style.height = Math.max(ta.scrollHeight, 25*5) + "px"; }
 
 /* ---------- routing ---------- */
 function route(){
@@ -944,7 +956,7 @@ $("#n-expand-save").addEventListener("click", () => {
   if(!v){ $("#n-expand").focus(); return; }
   const xh = hasFormatting($("#n-expand").html) ? $("#n-expand").html : "";
   const c = clone(n); c.expansions = [...c.expansions, {at:Date.now(), text:v, html:xh, via:"manual"}];
-  $("#n-expand").value = ""; Store.saveNote(c); toast("Added to " + numStr(c) + ".");
+  $("#n-expand").value = ""; Store.saveNote(c); toast("Take added to " + numStr(c) + ".");
 });
 $("#n-link").addEventListener("click", () => openPicker(state.noteId));
 $("#n-newlinked").addEventListener("click", () => { state.linkTo = state.noteId; state.editingId = null; clearForm(true); setRadio("kind","thought"); syncLabels(); location.hash = "capture"; });
@@ -1051,8 +1063,7 @@ function folderMarkdown(f){
     out += "\n## " + (i+1) + ". " + numStr(n) + " · " + KINDS[n.kind] + "\n\n";
     out += (n.kind === "quote" ? n.text.split("\n").map(l => "> " + l).join("\n") : n.text) + "\n";
     const s = srcLine(n); if(s) out += "\n*" + s + "*\n";
-    if(n.take) out += "\n**My take:** " + n.take + "\n";
-    if(n.expansions.length) out += "\n**Added since:**\n" + n.expansions.map(e => "- " + fmtDate(e.at) + ": " + e.text.replace(/\n/g, " ")).join("\n") + "\n";
+    { const t = takesOf(n); if(t.length) out += "\n**Takes:**\n" + t.map(x => "- " + fmtDate(x.at) + " (" + x.label.toLowerCase() + "): " + x.text.replace(/\n/g, " ")).join("\n") + "\n"; }
     if(n.tags.length) out += "\n" + n.tags.map(t => "#" + t.replace(/\s+/g,"-")).join(" ") + "\n";
   });
   return out;
@@ -1134,12 +1145,18 @@ async function buildFolderPdf(f){
     para(n.kind === "quote" ? "“" + n.text + "”" : n.text, "helvetica", "normal", 13, INK, 20);
     const src = srcLine(n);
     if(src){ y += 4; para(src, "courier", "normal", 8.5, MUTED, 12); }
-    if(n.take){ y += 10; label("MY TAKE"); para(n.take, "helvetica", "normal", 11.5, INK, 16.5); }
-    if(n.expansions.length){
-      y += 10; label("ADDED SINCE");
-      n.expansions.forEach(e => {
-        ensure(16); setF("courier", "normal", 8, kc); doc.text(pdfClean(fmtDate(e.at)).toUpperCase(), M, y + 8);
-        para(e.text, "helvetica", "normal", 11, INK, 15.5, 92); y += 5;
+    const tk = takesOf(n);
+    if(tk.length){
+      y += 10; label("TAKES");
+      tk.forEach(x => {
+        ensure(30);
+        setF("courier", "normal", 8, kc); doc.text(pdfClean(fmtDate(x.at) + "  /  " + x.label).toUpperCase(), M + 14, y + 8);
+        const y0 = y + 4;
+        y += 13;
+        para(x.text, "helvetica", "normal", 11, INK, 15.5, 14);
+        doc.setDrawColor(kc[0], kc[1], kc[2]); doc.setFillColor(kc[0], kc[1], kc[2]); doc.setLineWidth(1); doc.circle(M + 4, y0 + 1, 2.2, x.first ? "F" : "S");
+        doc.setLineWidth(.75); doc.line(M + 4, y0 + 4, M + 4, y - 2);
+        y += 6;
       });
     }
     const linked = n.links.map(get).filter(Boolean);
@@ -1281,7 +1298,7 @@ const plural = (n, w) => n + " " + w + (n === 1 ? "" : "s");
 function openAccount(){
   const u = state.user || {};
   const pr = currentPrefs();
-  const pals = [["classic","Commonplace",["#EFE6DD","#25344F","#632024","#AFB8CD"]],["bloom","Bloom",["#EBEFE0","#F98093","#407ADD","#699407"]],["mono","Mono",["#F4F4F2","#BDBDBD","#6B6B6B","#161616"]]];
+  const pals = [["french","French toast",["#E9D3AE","#FFF8EC","#96561F","#A0412D"]],["butter","Butter",["#F3E6B3","#FFFDF5","#E3B341","#A24A26"]],["pinkblue","Retro Vibes",["#DCE6F7","#FFFFFF","#F98093","#407ADD"]],["mono","Bond 007",["#F4F4F2","#BDBDBD","#6B6B6B","#161616"]],["evening","Evening Desk",["#232A26","#F7F6F0","#F98093","#407ADD"]]];
   openModal("Settings", `<div class="stack" style="gap:18px">
       <div class="stack" style="gap:8px">
         <span class="label">Palette</span>
@@ -1347,14 +1364,14 @@ $("#acct-btn").addEventListener("click", openAccount);
 
 /* ---------- appearance ---------- */
 function currentPrefs(){
-  const pal = lsGet("cp.palette") || "classic";
-  return {palette: ["classic","bloom","mono"].includes(pal) ? pal : "classic", texture: lsGet("cp.texture") !== "off"};
+  const pal = lsGet("cp.palette");
+  return {palette: PALETTES.includes(pal) ? pal : "french", texture: lsGet("cp.texture") !== "off"};
 }
 function applyPrefs(p){
   const root = document.documentElement;
-  if(p.palette && p.palette !== "classic") root.setAttribute("data-palette", p.palette); else root.removeAttribute("data-palette");
+  root.setAttribute("data-palette", PALETTES.includes(p.palette) ? p.palette : "french");
   root.classList.toggle("tex", p.texture !== false);
-  lsSet("cp.palette", p.palette || "classic"); lsSet("cp.texture", p.texture === false ? "off" : "on");
+  lsSet("cp.palette", PALETTES.includes(p.palette) ? p.palette : "french"); lsSet("cp.texture", p.texture === false ? "off" : "on");
   const desk = getComputedStyle(root).getPropertyValue("--desk").trim();
   if(desk) $$('meta[name="theme-color"]').forEach(m => m.setAttribute("content", desk));
 }

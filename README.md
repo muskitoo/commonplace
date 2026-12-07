@@ -71,7 +71,7 @@ For a blank quick-note screen instead, make a shortcut with just **URL** (`https
 
 ## Look and feel
 
-**Settings → Palette** switches between Commonplace, Bloom and Mono, and **Paper texture** turns the grain on or off. Your choice follows you to your other devices.
+**Settings → Palette** switches between French toast, Butter, Retro Vibes (pink and blue), Bond 007 (monochrome) and Evening Desk (a dark desk with cream cards), and **Paper texture** turns the grain on or off. Your choice follows you to your other devices.
 
 ## Forgot your password?
 
