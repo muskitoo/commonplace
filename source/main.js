@@ -2,7 +2,7 @@ import { initializeApp } from "firebase/app";
 import { initializeAuth, indexedDBLocalPersistence, browserLocalPersistence, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, sendPasswordResetEmail, signOut } from "firebase/auth";
 import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, doc, onSnapshot, setDoc, deleteDoc, writeBatch } from "firebase/firestore";
 
-const APP_VERSION = "1.6.0";
+const APP_VERSION = "1.6.1";
 (function(){
 "use strict";
 const $ = (s, r=document) => r.querySelector(s);
@@ -669,11 +669,7 @@ function filtered(){
 }
 function renderLibrary(){
   const f = state.filters;
-  const src = sources();
-  if(f.source && !src.some(s => s.key === f.source)) f.source = "";
-  $("#l-shelf").innerHTML = src.length ? `<button type="button" class="spine" data-src="" aria-pressed="${!f.source}"><span class="t">Every source</span><span class="c">${state.notes.size} cards</span></button>` +
-    src.slice(0,30).map(s => `<button type="button" class="spine" data-src="${esc(s.key)}" aria-pressed="${f.source===s.key}" title="${esc(s.title)}"><span class="t">${esc(s.title)}</span><span class="c">${esc(SRC[s.type]||"")} · ${s.count}${s.author? " · "+esc(s.author):""}</span></button>`).join("") : "";
-  $("#l-shelf").hidden = !src.length;
+  f.source = "";
   const tags = allTags();
   if(f.tag && !tags.some(([t]) => t === f.tag)) f.tag = "";
   $("#l-tag").innerHTML = `<option value="">All tags</option>` + tags.map(([t,c]) => `<option value="${esc(t)}" ${f.tag===t?"selected":""}>#${esc(t)} (${c})</option>`).join("");
