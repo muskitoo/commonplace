@@ -2,7 +2,7 @@ import { initializeApp } from "firebase/app";
 import { initializeAuth, indexedDBLocalPersistence, browserLocalPersistence, onAuthStateChanged, signInWithEmailAndPassword, createUserWithEmailAndPassword, sendPasswordResetEmail, signOut } from "firebase/auth";
 import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, collection, doc, onSnapshot, setDoc, deleteDoc, writeBatch } from "firebase/firestore";
 
-const APP_VERSION = "1.5.2";
+const APP_VERSION = "1.6.0";
 (function(){
 "use strict";
 const $ = (s, r=document) => r.querySelector(s);
@@ -10,7 +10,7 @@ const $$ = (s, r=document) => [...r.querySelectorAll(s)];
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const clone = o => JSON.parse(JSON.stringify(o));
 const uniq = a => [...new Set(a)];
-const PALETTES = ["french", "butter", "pinkblue", "mono", "evening"];
+const PALETTES = ["french", "butter", "spring", "pinkblue", "mono", "evening"];
 
 /* ---------- rich text ----------
    Editors are contenteditable boxes. While editing, the browser's own markup (<font>, styled spans) is shown
@@ -1298,7 +1298,7 @@ const plural = (n, w) => n + " " + w + (n === 1 ? "" : "s");
 function openAccount(){
   const u = state.user || {};
   const pr = currentPrefs();
-  const pals = [["french","French toast",["#E9D3AE","#FFF8EC","#96561F","#A0412D"]],["butter","Butter",["#F3E6B3","#FFFDF5","#E3B341","#A24A26"]],["pinkblue","Retro Vibes",["#DCE6F7","#FFFFFF","#F98093","#407ADD"]],["mono","Bond 007",["#F4F4F2","#BDBDBD","#6B6B6B","#161616"]],["evening","Evening Desk",["#232A26","#F7F6F0","#F98093","#407ADD"]]];
+  const pals = [["french","French toast",["#E9D3AE","#FFF8EC","#96561F","#A0412D"]],["butter","Butter",["#F3E6B3","#FFFDF5","#E3B341","#A24A26"]],["spring","Spring Garden",["#C9D2B9","#FBFCF7","#F98093","#699407"]],["pinkblue","Retro Vibes",["#DCE6F7","#FFFFFF","#F98093","#407ADD"]],["mono","Bond 007",["#F4F4F2","#BDBDBD","#6B6B6B","#161616"]],["evening","Evening Desk",["#232A26","#F7F6F0","#F98093","#407ADD"]]];
   openModal("Settings", `<div class="stack" style="gap:18px">
       <div class="stack" style="gap:8px">
         <span class="label">Palette</span>
